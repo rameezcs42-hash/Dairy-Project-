@@ -1,0 +1,21 @@
+# Android / Gradle
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# APK output (built, not committed)
+*.apk
+*.aab
+
+# Node tooling used by repo tests
+node_modules/
+package-lock.json
+
+# OS
+.DS_Store
+Thumbs.db

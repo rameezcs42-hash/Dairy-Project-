@@ -1,0 +1,572 @@
+<!doctype html>
+<html lang="ur-Latn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#103b36"><meta name="description" content="Karachi, Thatta, Makli aur Hyderabad ke darmiyan poori gaari ki booking."><meta property="og:title" content="Sawari Sindh"><meta property="og:description" content="Apna route aur waqt select karein. Sawari Sindh ki Android app download karein."><title>Sawari Sindh</title><style>:root{color-scheme:light;--ink:#172e2c;--muted:#4f6963;--deep:#103b36;--brand:#116354;--line:#cfddd5;--paper:#f6f8f4;--surface:#fff;--green:#c2ed90;--bad:#9c382b;font:16px/1.5 Roboto,"Noto Sans",Arial,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);min-height:100vh}button,input,select,textarea{font:inherit}button,a,input,select,textarea{touch-action:manipulation}button,a{ -webkit-tap-highlight-color:transparent}button{cursor:pointer}button:disabled{opacity:.55;cursor:wait}button:focus-visible,a:focus-visible,input:focus,select:focus,textarea:focus{outline:3px solid #429889;outline-offset:2px}header{background:var(--deep);color:white}.bar{max-width:900px;margin:auto;display:flex;align-items:center;justify-content:space-between;padding:12px 20px;min-height:64px;gap:10px}.brand{background:transparent;color:white;border:0;display:flex;align-items:center;gap:7px;font-size:26px;font-weight:800;letter-spacing:-1.2px;padding:0}.brand-sindh{font-size:15px;align-self:center;color:#c2dacf;letter-spacing:0;font-weight:500}.logo{width:30px;height:29px;display:flex;align-items:center;justify-content:center;gap:3px;transform:skew(-16deg);border-radius:6px;overflow:hidden}.logo i{display:block;width:6px;background:var(--green);height:27px;border-radius:2px}.logo i:last-child{height:18px;align-self:flex-end}.bar #tools{display:flex;gap:6px;align-items:center}.top-btn{display:inline-flex;align-items:center;gap:6px;background:#235048;border:1px solid #477068;color:white;border-radius:20px;padding:6px 11px;font-size:.85rem;min-height:38px}.icon{width:20px;height:20px;display:inline-block;vertical-align:middle;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}main{margin:auto;max-width:820px;padding:25px 18px 108px}h1,h2,h3,p{margin:0}h1{font-size:clamp(1.65rem,5vw,2.55rem);line-height:1.12;letter-spacing:-.045em;margin:0 0 8px}h2{font-size:1.25rem;letter-spacing:-.025em;margin:0 0 12px;line-height:1.3}h3{font-size:1.05rem;margin-bottom:4px}.muted,.sub,.info{color:var(--muted)}.sub{margin:0 0 17px}.info{font-size:.875rem;margin:8px 0}.section{margin-bottom:18px}.card,.sheet{background:var(--surface);border:1px solid var(--line);border-radius:17px;padding:18px;margin:12px 0}.sheet{padding:20px}.card>p+p{margin-top:5px}.row,.spread,.actions,.fields,.metric-grid{display:flex;gap:10px}.spread{align-items:center;justify-content:space-between;flex-wrap:wrap}.row,.actions{align-items:center;flex-wrap:wrap}.actions{margin-top:15px}.fields{align-items:end}.fields>*{flex:1;min-width:0}label{display:block;font-weight:650;font-size:.91rem;margin:0 0 12px}input,select,textarea{display:block;width:100%;color:var(--ink);background:#fbfdf9;border:1px solid #aebeb5;border-radius:10px;min-height:46px;margin-top:5px;padding:10px 12px}textarea{resize:vertical;min-height:76px}select{appearance:none;padding-right:28px;background:linear-gradient(45deg,transparent 50%,#536f60 50%) calc(100% - 15px) 50%/5px 5px no-repeat,linear-gradient(135deg,#536f60 50%,transparent 50%) calc(100% - 10px) 50%/5px 5px no-repeat,#fbfdf9}.primary,.secondary,.quiet,.danger{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:45px;text-align:center;text-decoration:none;font-weight:650;line-height:1.3;border-radius:10px;padding:10px 16px}.primary{border:1px solid var(--brand);background:var(--brand);color:white}.primary:hover{background:#0b5245}.secondary,.quiet{border:1px solid #adc2b7;background:#f4f8f1;color:#19594a}.quiet{background:transparent;border-color:transparent}.danger{background:#fff9f5;border:1px solid #dabbb2;color:var(--bad)}.wide{width:100%}.hero{position:relative;overflow:hidden;background:var(--deep);color:white;border:1px solid #205449;border-radius:22px;padding:25px;margin:0 0 18px}.hero h1{max-width:540px}.hero p{color:#d2e5d9;max-width:560px;margin:8px 0 20px}.route-line{display:flex;align-items:flex-start;position:relative;margin:14px 0 0;max-width:630px}.route-line span{position:relative;font-size:.875rem;flex:1;padding-top:18px;color:#d9f1d5}.route-line span:before{content:"";position:absolute;top:2px;left:0;width:9px;height:9px;border-radius:100%;background:var(--green);outline:3px solid var(--deep);z-index:1}.route-line span:not(:last-child):after{content:"";position:absolute;height:2px;background:#87ae85;width:100%;left:0;top:5px}.route-line span:last-child{flex:0;min-width:40px}.hero .primary{background:var(--green);border-color:var(--green);color:var(--deep)}.hero .secondary{background:transparent;border-color:#6b9785;color:#fff}.tag{display:inline-block;border-radius:20px;background:#e5f0e4;color:#265d43;padding:4px 10px;font-size:.8rem;font-weight:700}.tag.wait{background:#f9edcf;color:#77581a}.tag.grey{background:#e9ecea;color:#4d5e56}.amount{font-variant-numeric:tabular-nums;font-weight:750}.metric-grid{margin:12px 0;flex-wrap:wrap}.metric{flex:1;min-width:110px;border:1px solid var(--line);background:#fff;border-radius:13px;padding:13px}.metric strong{display:block;font-size:1.24rem}.metric small{color:var(--muted)}.seg{display:flex;background:#e8eee7;border-radius:11px;padding:4px;gap:4px;margin:5px 0 14px}.seg button{flex:1;border:0;border-radius:8px;background:transparent;color:var(--muted);padding:9px 7px;min-height:40px;font-weight:650}.seg button.on{background:white;color:var(--brand);box-shadow:0 1px 4px #234a3626}.caption{font-weight:650;display:block;font-size:.91rem}.flow{border-left:2px solid #aac4ac;padding-left:13px;margin:12px 0;color:var(--muted);font-size:.94rem}.flow div{margin:3px 0}.flow b{color:var(--ink)}.pin{display:inline-block;letter-spacing:.16em;background:#e7f4d8;border-radius:8px;padding:4px 10px;color:#294a29;margin-left:5px}.empty{padding:18px;border:1px dashed #b4c6b8;border-radius:13px;color:var(--muted);margin:10px 0}.note{background:#eaf2e5;border-radius:11px;padding:10px 13px;color:#355641;margin-bottom:14px;font-size:.9rem}.practice{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}.practice select{width:auto;min-height:35px;margin:0;padding:5px 26px 5px 8px;font-size:.86rem}.stack>*+*{margin-top:9px}hr{border:0;border-top:1px solid var(--line);margin:18px 0}nav{position:fixed;z-index:4;bottom:0;width:100%;display:flex;justify-content:center;background:#fffffff5;border-top:1px solid var(--line);padding:5px 4px max(5px,env(safe-area-inset-bottom));gap:4px}nav:empty{display:none}nav button{flex:1;max-width:140px;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:transparent;color:#52685d;border-radius:10px;padding:5px 3px;font-size:.78rem;min-height:46px}nav button.active{background:#e8f2e3;color:#18553d;font-weight:750}#notice{position:fixed;z-index:8;bottom:83px;left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;color:white;border-radius:10px;background:#213e34;padding:10px 15px;box-shadow:0 3px 16px #183b2a30}#notice:empty{display:none}button::-moz-focus-inner{border:0}.error{background:#fff0e9;color:var(--bad);padding:11px;border-radius:9px;margin:8px 0}.paircode{font:700 clamp(1rem,5vw,1.65rem)/1.6 monospace;letter-spacing:.1em;user-select:all;color:var(--brand)}.loading{padding:25px}.ledger{padding:12px 0;border-bottom:1px solid var(--line)}.ledger:last-child{border:0}.link{color:var(--brand)}.fees{font-size:.9rem;color:var(--muted);margin:2px 0 12px}.stat{line-height:1.15;font-size:2.5rem;letter-spacing:-.045em}.small{font-size:.875rem}.confirm{padding:12px;background:#fff4e6;border:1px solid #dec5a4;border-radius:12px;margin-top:10px}button.swap{flex:0 0 39px;margin:0 0 14px;padding:5px;border:1px solid var(--line);border-radius:9px;background:white;min-height:40px}
+@media(min-width:700px){main{padding-top:34px}.hero{padding:32px}.sheet{padding:25px}.bar{padding:14px 25px}.book-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 15px}.wide-desktop{grid-column:1 / -1}}
+@media(max-width:360px){.bar{padding:10px 12px}main{padding:16px 12px 100px}.sheet,.card{padding:13px}.hero{padding:18px}.fields{gap:5px}.brand-sindh{display:none}}
+</style></head>
+<body><header><div class="bar"><button class="brand" data-go="home" aria-label="Sawari Sindh home"><span class="logo" aria-hidden="true"><i></i><i></i></span>Sawari<span class="brand-sindh">Sindh</span></button><div id="tools"></div></div></header>
+<main id="main" tabindex="-1"><div class="loading">Sawari Sindh khul rahi hai…</div></main>
+<nav id="nav" aria-label="App menu"></nav><div id="notice" role="status" aria-live="polite"></div>
+<script>const LIVE_ORIGIN = "https://raahi-sindh-intercity.rameezcs42.chatgpt.site";
+const CITIES = ["Karachi","Thatta","Makli","Hyderabad"];
+// The original pilot stored Makli under this spelling. Keep older bookings readable.
+const LEGACY_MAKLI = "Matli";
+function cityName(value) { return value===LEGACY_MAKLI?"Makli":value; }
+function tripCities(r) { return {...r,from:cityName(r.from),to:cityName(r.to)}; }
+const RUPEE = 100;
+const HOUR = 3600000;
+const DEFAULT_SETTINGS = { rate:800, payment:"" };
+const SLOT = "settings";
+class PilotError extends Error {
+  constructor(message, status=400) { super(message); this.status=status; }
+}
+class Race extends Error {}
+function requireThat(ok, message, status) { if (!ok) throw new PilotError(message,status); }
+function label(value, min, max, title) {
+  const v=typeof value==="string"?value.trim():"";
+  requireThat(v.length>=min && v.length<=max, title+" theek se likhein."); return v;
+}
+function money(input) {
+  const text=String(input??"").trim();
+  requireThat(/^\d{1,6}(\.\d{1,2})?$/.test(text) && Number(text)>0,"Raqam rupay mein likhein.");
+  return Math.round(Number(text)*RUPEE);
+}
+function moneyFee(fare,rate) { return Math.floor((fare*rate+5000)/10000); }
+function phoneNumber(raw) {
+  const v=String(raw??"").replace(/[\s()-]/g,"").replace(/^\+92/,"0").replace(/^923/,"03");
+  requireThat(/^03\d{9}$/.test(v),"Mobile number 03 se shuru hona chahiye aur 11 digits ka ho."); return v;
+}
+function randomText(length) {
+  const chars="23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+  return Array.from(crypto.getRandomValues(new Uint8Array(length)),n=>chars[n%32]).join("");
+}
+function newID() { return randomText(18); }
+function newPin() { return String(crypto.getRandomValues(new Uint32Array(1))[0]%10000).padStart(4,"0"); }
+function item(kind,id,body,idx={}) { return {kind,id,p:"",q:"",s:"",t:0,...idx,body}; }
+function key(kind,id) { return kind+"|"+id; }
+function snip(name) { return name.split(/\s/)[0]; }
+class WorkUnit {
+  constructor(repo){this.repo=repo;this.reads=new Map();this.writes=new Map();}
+  async get(kind,id) {
+    const k=key(kind,id);
+    if(this.writes.has(k))return this.writes.get(k);
+    if(!this.reads.has(k))this.reads.set(k,{kind,id,row:await this.repo.get(kind,id)});
+    return this.reads.get(k).row;
+  }
+  async put(row) {
+    await this.get(row.kind,row.id);
+    this.writes.set(key(row.kind,row.id),row);
+  }
+  async commit(){await this.repo.commit([...this.reads.values()], [...this.writes.values()]);}
+}
+async function transaction(repo, action) {
+  for(let attempt=0;attempt<4;attempt++) {
+    const unit=new WorkUnit(repo);
+    try {const answer=await action(unit); await unit.commit(); return answer;}
+    catch(e){if(!(e instanceof Race))throw e;}
+  }
+  throw new PilotError("Is booking mein abhi tabdeeli hui hai. Refresh karke dobara dekhein.",409);
+}
+function value(row, message="Record nahin mila.") {requireThat(row,message,404);return row.body;}
+function walletEntry(id,w,t) {return item("wallet",id,w,{p:id,t});}
+function profileEntry(id,u,t) {return item("profile",id,u,{s:u.driverState,t});}
+function tripEntry(r) {return item("trip",r.id,tripCities(r),{p:r.passenger,q:r.driver||"",s:r.status,t:r.when});}
+function emptyWallet(){return {balance:0,held:0,slots:{},active:""};}
+function checkDriver(u) {requireThat(u.driverState==="approved","Driver approval zaroori hai.",403);}
+function checkAdmin(actor){requireThat(actor.admin,"Sirf operator yeh kaam kar sakta hai.",403);}
+function openNow(trip,now){return trip.status==="open" && trip.expires>now;}
+function requireOpen(trip,now){requireThat(openNow(trip,now),"Yeh request ab available nahin hai.",409);}
+function contact(u) {return {name:u.name,phone:u.phone,car:u.car||"",plate:u.plate||""};}
+function cleanTrip(r,viewer) {
+  const own=r.passenger===viewer, assigned=r.driver===viewer;
+  const result={id:r.id,from:cityName(r.from),to:cityName(r.to),when:r.when,instant:r.instant,expires:r.expires,offer:r.offer,rate:r.rate,status:r.status};
+  if(own||assigned)Object.assign(result,{pickup:r.pickup,drop:r.drop,fare:r.fare,fee:r.fee,duration:r.duration,
+    counterparty:own?r.driverContact:r.passengerContact});
+  if(own&&r.status==="booked")result.pin=r.pin;
+  return result;
+}
+async function change(repo,actor,type,data,requestId,now=Date.now()) {
+  requireThat(/^[a-zA-Z0-9-]{12,70}$/.test(requestId),"Request ID missing.");
+  return transaction(repo,async u=>{
+    const rid=actor.id+"."+requestId;
+    const done=await u.get("command",rid);
+    if(done){requireThat(done.body.type===type,"Request ID pehle use ho chuki hai.",409);return done.body.result;}
+    const result=await mutate(u,actor,type,data,now);
+    await u.put(item("command",rid,{type,result},{p:actor.id,t:now}));
+    return result;
+  });
+}
+async function mutate(u,actor,type,d,now) {
+  const aid=actor.id, profile=(await u.get("profile",aid))?.body;
+  if(type==="profile") {
+    const name=label(d.name,2,55,"Naam"),phone=phoneNumber(d.phone);
+    const updated={...(profile||{driverState:"none",car:"",plate:""}),name,phone};
+    await u.put(profileEntry(aid,updated,now));return {};
+  }
+  requireThat(profile,"Pehle apna profile banayein.",403);
+  const settings=(await u.get("config",SLOT))?.body||DEFAULT_SETTINGS;
+  if(type==="driverApply"){
+    requireThat(["none","rejected"].includes(profile.driverState),"Driver application pehle se maujood hai.",409);
+    const car=label(d.car,2,55,"Gaari ka model"),plate=label(d.plate,3,20,"Number plate").toUpperCase();
+    await u.put(profileEntry(aid,{...profile,car,plate,driverState:"pending"},now));return {};
+  }
+  if(type==="driverReview"){
+    checkAdmin(actor);requireThat(d.yes===true||d.yes===false,"Faisla select karein.");
+    const usr=value(await u.get("profile",d.id));
+    requireThat(usr.driverState==="pending","Yeh application review ho chuki hai.",409);
+    await u.put(profileEntry(d.id,{...usr,driverState:d.yes?"approved":"rejected"},now));return {};
+  }
+  if(type==="settings"){
+    checkAdmin(actor);const rate=Math.round(Number(d.percent)*100);
+    requireThat(String(d.percent).trim()!==""&&Number.isFinite(rate)&&rate>=0&&rate<=10000,"Fee 0 se 100 percent tak honi chahiye.");
+    const payment=label(d.payment||"",0,260,"Top-up ki hidayaat");
+    await u.put(item("config",SLOT,{rate,payment}));return {};
+  }
+  if(type==="topup"){
+    checkDriver(profile);const amt=money(d.amount);
+    const ref=label(d.reference,4,64,"Payment reference").toUpperCase().replace(/\s+/g," ");
+    const id=aid+"."+ref;
+    const prior=await u.get("topup",id);
+    requireThat(!prior||prior.s==="rejected","Yeh reference pehle submit ho chuka hai.",409);
+    await u.put(item("topup",id,{driver:aid,name:profile.name,amount:amt,reference:ref,status:"pending"},
+      {p:aid,s:"pending",t:now}));return {};
+  }
+  if(type==="topupReview"){
+    checkAdmin(actor);requireThat(d.yes===true||d.yes===false,"Faisla select karein.");
+    const row=await u.get("topup",d.id), t=value(row);
+    requireThat(t.status==="pending","Yeh payment review ho chuki hai.",409);
+    if(d.yes){
+      requireThat(!await u.get("paidref",t.reference),"Is reference ka credit pehle ho chuka hai.",409);
+      const w=(await u.get("wallet",t.driver))?.body||emptyWallet();
+      await u.put(walletEntry(t.driver,{...w,balance:w.balance+t.amount},now));
+      await u.put(item("paidref",t.reference,{topup:d.id},{t:now}));
+      await u.put(item("ledger","credit."+d.id,{amount:t.amount,label:"Top-up",detail:t.reference},{p:t.driver,t:now}));
+    }
+    const status=d.yes?"approved":"rejected";
+    await u.put({...row,s:status,body:{...t,status}});return {};
+  }
+  if(type==="book"){
+    const from=cityName(d.from),to=cityName(d.to);
+    requireThat(CITIES.includes(from)&&CITIES.includes(to)&&from!==to,"Do alag shehar select karein.");
+    const instant=d.mode==="now";requireThat(instant||d.mode==="later","Booking ka waqt select karein.");
+    const when=instant?now:Number(d.when);
+    requireThat(Number.isSafeInteger(when)&&(instant||when>now)&&when<8640000000000000,"Aage ki tareekh aur waqt select karein.");
+    const id=newID();
+    const trip={id,passenger:aid,passengerContact:contact(profile),driver:"",driverContact:null,from,to,
+      pickup:label(d.pickup,2,120,"Pickup jagah"),drop:label(d.drop,2,120,"Drop jagah"),instant,when,
+      expires:instant?now+2*HOUR:when+15*60000,offer:money(d.fare),rate:settings.rate,status:"open",fare:null,fee:null};
+    await u.put(tripEntry(trip));return {id};
+  }
+  const row=await u.get("trip",String(d.trip||"")),trip=tripCities(value(row,"Booking nahin mili."));
+  if(type==="offer"){
+    checkDriver(profile);requireOpen(trip,now);
+    requireThat(trip.passenger!==aid,"Apni booking par offer nahin bhej sakte.");
+    const fare=money(d.fare),fee=moneyFee(fare,trip.rate);
+    const duration=Number(d.duration??180);
+    requireThat(Number.isSafeInteger(duration)&&duration>0&&duration<=1440,"Safar ka andaza 1 se 1440 minute mein likhein.");
+    const w=(await u.get("wallet",aid))?.body||emptyWallet();
+    requireThat(w.balance-w.held>=fee,"Wallet mein platform fee ke liye balance kam hai.",409);
+    const id=trip.id+"."+aid;
+    await u.put(item("offer",id,{driver:aid,name:profile.name,car:profile.car,plate:profile.plate,fare,duration},{p:trip.id,q:aid,t:now}));
+    return {};
+  }
+  if(type==="select"){
+    requireThat(trip.passenger===aid,"Yeh aapki booking nahin hai.",403);requireOpen(trip,now);
+    const offer=value(await u.get("offer",trip.id+"."+d.driver),"Offer nahin mila.");
+    const driver=value(await u.get("profile",offer.driver));checkDriver(driver);
+    const w=(await u.get("wallet",offer.driver))?.body||emptyWallet(),fee=moneyFee(offer.fare,trip.rate);
+    requireThat(w.balance-w.held>=fee,"Driver ka available balance kam hai. Doosra offer select karein.",409);
+    const start=trip.instant?Math.max(now,trip.when):trip.when, end=start+(offer.duration||180)*60000;
+    const overlaps=Object.values(w.slots).some(slot=>{
+      const a=typeof slot==="number"?slot:slot.start, b=typeof slot==="number"?slot+180*60000:slot.end;
+      return start<b && a<end;
+    });
+    requireThat(!overlaps&&(!trip.instant||!w.active),"Driver is waqt doosri ride par booked hai.",409);
+    await u.put(walletEntry(offer.driver,{...w,held:w.held+fee,slots:{...w.slots,[trip.id]:{start,end}}},now));
+    await u.put(tripEntry({...trip,driver:offer.driver,driverContact:contact(driver),fare:offer.fare,fee,duration:offer.duration||180,status:"booked",pin:newPin(),attempts:0}));
+    return {};
+  }
+  const passenger=trip.passenger===aid,driver=trip.driver===aid;
+  requireThat(passenger||driver,"Yeh aapki booking nahin hai.",403);
+  if(type==="cancel"){
+    requireThat(["open","booked"].includes(trip.status),"Is marhalay par cancel nahin ho sakti.",409);
+    if(trip.driver){
+      const w=value(await u.get("wallet",trip.driver));
+      const slots={...w.slots};delete slots[trip.id];
+      await u.put(walletEntry(trip.driver,{...w,held:w.held-trip.fee,slots},now));
+    }
+    await u.put(tripEntry({...trip,status:"cancelled",pin:null}));return {};
+  }
+  requireThat(driver,"Yeh action assigned driver ka hai.",403);
+  const w=value(await u.get("wallet",aid));
+  if(type==="start"){
+    requireThat(trip.status==="booked","Ride booked honi chahiye.",409);
+    requireThat(!w.active,"Pehle apni current ride complete karein.",409);
+    requireThat(now>=trip.when-30*60000,"Pickup se 30 minute pehle ride shuru kar sakte hain.",409);
+    requireThat(!trip.lockedUntil||now>=trip.lockedUntil,"PIN ke liye paanch minute baad dobara koshish karein.",429);
+    if(String(d.pin)!==trip.pin){
+      const attempts=(trip.attempts||0)+1;
+      await u.put(tripEntry({...trip,attempts:attempts%5,lockedUntil:attempts%5===0?now+300000:0}));
+      return {notice:"Pickup PIN ghalat hai."};
+    }
+    await u.put(walletEntry(aid,{...w,active:trip.id},now));
+    await u.put(tripEntry({...trip,status:"underway",pin:null}));return {};
+  }
+  if(type==="finish"){
+    requireThat(trip.status==="underway"&&w.active===trip.id,"Ride pehle shuru honi chahiye.",409);
+    const slots={...w.slots};delete slots[trip.id];
+    await u.put(walletEntry(aid,{...w,balance:w.balance-trip.fee,held:w.held-trip.fee,slots,active:""},now));
+    await u.put(item("ledger","fee."+trip.id,{amount:-trip.fee,label:"Platform fee",detail:trip.from+" → "+trip.to},{p:aid,s:"fee",t:now}));
+    const stats=(await u.get("config","income"))?.body||{revenue:0,completed:0};
+    await u.put(item("config","income",{revenue:stats.revenue+trip.fee,completed:stats.completed+1}));
+    await u.put(tripEntry({...trip,status:"completed",finished:now}));return {};
+  }
+  throw new PilotError("Action samajh nahin aaya.");
+}
+async function dashboard(repo,actor,now=Date.now(),route={}){
+  const aid=actor.id;
+  const [pr,setting]=await Promise.all([repo.get("profile",aid),repo.get("config",SLOT)]);
+  const me=pr?.body??null;
+  const state={me,admin:actor.admin,settings:setting?.body||DEFAULT_SETTINGS,now};
+  if(!me)return state;
+  const driver=me.driverState==="approved";
+  const [my,assigned,open,wl,ledger,topups,pending,applications,stats,driverOffers]=await Promise.all([
+    repo.list("trip",{p:aid},120),driver?repo.list("trip",{q:aid},120):[],
+    driver?repo.list("trip",{s:"open",excludeOwner:aid,activeAt:now,from:cityName(route.from),to:cityName(route.to)},160,true):[],
+    driver?repo.get("wallet",aid):null,driver?repo.list("ledger",{p:aid},80):[],
+    driver?repo.list("topup",{p:aid},60):[],
+    actor.admin?repo.list("topup",{s:"pending"},100):[],actor.admin?repo.list("profile",{s:"pending"},100):[],
+    actor.admin?repo.get("config","income"):null,driver?repo.list("offer",{q:aid},160):[]]);
+  // Each role sees exact locations and contact details only for its own matched trips.
+  state.my=my.map(r=>cleanTrip(r.body,aid));
+  state.assigned=assigned.map(r=>cleanTrip(r.body,aid));
+  const ownQuotes=new Map(driverOffers.map(o=>[o.p,o.body.fare]));
+  state.open=open.filter(r=>r.p!==aid&&openNow(r.body,now)).map(r=>({...cleanTrip(r.body,aid),myQuote:ownQuotes.get(r.id)||null}));
+  state.wallet=wl?.body||emptyWallet();
+  state.ledger=ledger.map(r=>({...r.body,time:r.t,detail:r.s==="fee"?r.body.detail.split(" → ").map(cityName).join(" → "):r.body.detail}));
+  state.topups=topups.map(r=>({...r.body,time:r.t}));
+  state.pending=pending.map(r=>({...r.body,id:r.id}));
+  state.applications=applications.map(r=>({...r.body,id:r.id}));
+  state.stats=stats?.body||{revenue:0,completed:0};
+  return state;
+}
+async function offersFor(repo,actor,id){
+  const trip=value(await repo.get("trip",id));
+  requireThat(trip.passenger===actor.id,"Yeh aapki booking nahin hai.",403);
+  const offers=await repo.list("offer",{p:id},100);
+  return offers.map(r=>r.body).sort((a,b)=>a.fare-b.fare);
+}
+
+// IndexedDB can be unavailable on file:// pages (origin "null") in some
+// WebView/Chrome versions, so every caller gets a working store: IndexedDB
+// when possible, otherwise a localStorage-backed mirror with the same API.
+class MemoryRecords {
+  constructor(){this.data=new Map();this.load();}
+  load(){
+    try{const raw=localStorage.getItem("raahi.practice.records");if(!raw)return;
+      for(const row of JSON.parse(raw))this.data.set(row.kind+"|"+row.id,row);}catch(e){}
+  }
+  save(){try{localStorage.setItem("raahi.practice.records",JSON.stringify([...this.data.values()]));}catch(e){}}
+  async get(kind,id){const r=this.data.get(kind+"|"+id);return r?JSON.parse(JSON.stringify(r)):null;}
+  async list(kind,where={},limit=100,asc=false){
+    const all=[...this.data.values()].map(r=>JSON.parse(JSON.stringify(r)));
+    return all.filter(r=>r.kind===kind&&r.p!==where.excludeOwner&&(!where.activeAt||r.body.expires>where.activeAt)&&["from","to"].every(k=>!where[k]||cityName(r.body[k])===where[k])&&["p","q","s"].every(k=>where[k]===undefined||r[k]===where[k])&&(where.after===undefined||r.t>=where.after))
+      .sort((a,b)=>(asc?1:-1)*(a.t-b.t)||a.id.localeCompare(b.id)).slice(0,limit);
+  }
+  async commit(reads,writes){
+    if(!writes.length)return;
+    for(const v of reads){const cur=this.data.get(v.kind+"|"+v.id);
+      if((cur?.rev||0)!==(v.row?.rev||0))throw new Race();}
+    for(const r of writes){const k=r.kind+"|"+r.id,old=this.data.get(k);
+      this.data.set(k,{...JSON.parse(JSON.stringify(r)),rev:(old?.rev||0)+1});}
+    this.save();
+  }
+}
+class DeviceRecords {
+  constructor(db){this.db=db;}
+  static open(){
+    return new Promise(resolve=>{
+      let settled=false,op;
+      const fallback=()=>{if(settled)return;settled=true;resolve(new MemoryRecords());};
+      // Treat a stuck request (some WebViews never fire either callback) as failure.
+      const timer=setTimeout(fallback,2500);
+      const done=store=>{if(settled)return;settled=true;clearTimeout(timer);resolve(store);};
+      try{op=indexedDB.open("raahi-practice-1",1);}catch(e){clearTimeout(timer);fallback();return;}
+      op.onupgradeneeded=()=>{try{op.result.createObjectStore("records",{keyPath:["kind","id"]});}catch(e){}};
+      op.onsuccess=()=>done(new DeviceRecords(op.result));
+      op.onerror=()=>{clearTimeout(timer);fallback();};
+      op.onblocked=()=>{clearTimeout(timer);fallback();};
+    });
+  }
+  read(req){return new Promise((resolve,reject)=>{req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
+  async get(kind,id){return (await this.read(this.db.transaction("records").objectStore("records").get([kind,id])))||null;}
+  async list(kind,where={},limit=100,asc=false){
+    const all=await this.read(this.db.transaction("records").objectStore("records").getAll());
+    return all.filter(r=>r.kind===kind&&r.p!==where.excludeOwner&&(!where.activeAt||r.body.expires>where.activeAt)&&["from","to"].every(k=>!where[k]||cityName(r.body[k])===where[k])&&["p","q","s"].every(k=>where[k]===undefined||r[k]===where[k])&&(where.after===undefined||r.t>=where.after))
+      .sort((a,b)=>(asc?1:-1)*(a.t-b.t)||a.id.localeCompare(b.id)).slice(0,limit);
+  }
+  async commit(reads,writes){
+    if(!writes.length)return;
+    return new Promise((resolve,reject)=>{
+      const tx=this.db.transaction("records","readwrite"),table=tx.objectStore("records");
+      let remaining=reads.length,conflict=false;
+      function writeRows(){
+        for(const r of writes){const old=reads.find(v=>v.kind===r.kind&&v.id===r.id)?.row;
+          table.put({...r,rev:(old?.rev||0)+1});}
+      }
+      tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(conflict?new Race():tx.error);
+      if(!remaining){writeRows();return;}
+      for(const v of reads){
+        const req=table.get([v.kind,v.id]);
+        req.onsuccess=()=>{
+          if(conflict)return;
+          if((req.result?.rev||0)!==(v.row?.rev||0)){conflict=true;tx.abort();return;}
+          if(--remaining===0)writeRows();
+        };
+      }
+    });
+  }
+}
+const PRACTICE_USERS={passenger:"demo-passenger",driver:"demo-driver",operator:"demo-operator"};
+async function initPractice(repo){
+  await transaction(repo,async u=>{
+    if(await u.get("config","practice")){
+      const old=await u.get("profile",PRACTICE_USERS.operator);
+      if(old?.body.name==="Raahi Operator")await u.put({...old,body:{...old.body,name:"Sawari Sindh Operator"}});
+      return;
+    }
+    for(const [role,id] of Object.entries(PRACTICE_USERS)){
+      const driver=role==="driver";
+      const user={name:driver?"Ali Driver":role==="operator"?"Sawari Sindh Operator":"Sana Musafir",phone:driver?"03000000002":"03000000001",driverState:driver?"approved":"none",car:driver?"Toyota Corolla":"",plate:driver?"DEMO-01":""};
+      await u.put(profileEntry(id,user,Date.now()));
+      if(driver){
+        await u.put(walletEntry(id,{...emptyWallet(),balance:100000},Date.now()));
+        await u.put(item("ledger","demo-balance",{amount:100000,label:"Practice top-up",detail:"Misali balance"},{p:id,t:Date.now()}));
+      }
+    }
+    await u.put(item("config","practice",{ready:true}));
+  });
+}
+
+const main=document.getElementById("main"), nav=document.getElementById("nav"), toolsBar=document.getElementById("tools");
+const offlineFile=location.protocol==="file:", query=new URLSearchParams(location.search);
+const embedded=offlineFile||query.has("android")||/RaahiAndroid\/1/.test(navigator.userAgent);
+const modeKey="raahi.practice.persona", tokenKey="raahi.pair.session";
+let practice=query.has("practice"), actorRole=localStorage.getItem(modeKey)||"passenger",db=null, state=null, screen="home", busy=false, tickBusy=false, lastData="",offerList=[],detailId="",draftMode="now",fixRoute=["",""],confirmAction=null,timer,errText="",bootFailed=false,epoch=0;
+if(!Object.prototype.hasOwnProperty.call(PRACTICE_USERS,actorRole))actorRole="passenger";
+const iconPaths={home:'<path d="M4 16 8 6h8l4 10M5 16h14v3H5zM8 13h8M7 19v2m10-2v2"/>',trips:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>',driver:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="m5 10 5 2m4 0 5-2m-7 4v6"/>',wallet:'<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M4 7l12-4 1 3m-2 5h6v5h-6z"/>',account:'<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',swap:'<path d="M3 8h16l-4-4m6 12H5l4 4"/>',refresh:'<path d="M20 5v6h-6M4 19v-6h6"/><path d="M5 9a8 8 0 0 1 13-4l2 3M4 16l2 3a8 8 0 0 0 13-4"/>'};
+function ico(name){return '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">'+(iconPaths[name]||"")+'</svg>';}
+function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);}
+const rs=n=>"Rs "+(Number(n||0)/100).toLocaleString("en-PK",{maximumFractionDigits:2});
+const rate=r=>(r/100).toLocaleString("en-PK",{maximumFractionDigits:2})+"%";
+const time=n=>new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Karachi",day:"numeric",month:"short",hour:"numeric",minute:"2-digit",hour12:true}).format(new Date(n));
+function pktInput(n){return new Date(n+5*HOUR).toISOString().slice(0,16);}
+function ids(){return randomText(24);}
+function action(id,title,cl="secondary",extra=""){return '<button type="button" class="'+cl+'" data-action="'+id+'" '+extra+'>'+title+'</button>';}
+function go(id,title,cl="secondary"){return '<button type="button" class="'+cl+'" data-go="'+id+'">'+title+'</button>';}
+function field(title,name,opts={}){return '<label>'+esc(title)+'<input name="'+name+'" '+(opts.type?'type="'+opts.type+'"':'type="text"')+' '+(opts.numeric?'inputmode="decimal"':'')+' '+(opts.max?'maxlength="'+opts.max+'"':'')+' '+(opts.auto?'autocomplete="'+opts.auto+'"':'')+' '+(opts.min?'min="'+opts.min+'"':'')+' '+(opts.opt?'':'required')+' placeholder="'+esc(opts.hint||"")+'" value="'+esc(opts.val??"")+'"></label>';}
+function citySelect(name,value,all=false){const choices=(all?[""]:[]).concat(CITIES);return '<select name="'+name+'">'+choices.map(c=>'<option '+(c===value?'selected ':'')+'value="'+c+'">'+(c||"Sab shehar")+'</option>').join("")+'</select>';}
+function form(name,body,button){return '<form data-form="'+name+'">'+body+(button?'<button class="primary wide" type="submit">'+button+'</button>':'')+'</form>';}
+function head(title,sub=""){return '<h1>'+title+'</h1>'+(sub?'<p class="sub">'+sub+'</p>':'');}
+function empty(t){return '<div class="empty">'+t+'</div>';}
+function note(t){return '<div class="note">'+t+'</div>';}
+function flash(t){const el=document.getElementById("notice");el.textContent=t;clearTimeout(timer);timer=setTimeout(()=>el.textContent="",5500);}
+function enrollRole(){return {id:PRACTICE_USERS[actorRole],admin:actorRole==="operator"};}
+async function api(path,input){
+  const headers={};const token=localStorage.getItem(tokenKey);if(token)headers.Authorization="Bearer "+token;
+  let response;
+  try{response=await fetch("/api/"+path,{method:input===undefined?"GET":"POST",headers:{...headers,...(input===undefined?{}:{"Content-Type":"application/json"})},body:input===undefined?undefined:JSON.stringify(input),cache:"no-store"});}
+  catch{throw new Error("Internet connection check karein aur dobara koshish karein.");}
+  let out;try{out=await response.json();}catch{throw new Error("Service se jawab nahin mila.");}
+  if(!response.ok){const e=new Error(out.error||"Request poori nahin hui.");e.status=response.status;throw e;}return out;
+}
+async function reload(redraw=true){
+  const version=++epoch;
+  const route={from:fixRoute[0],to:fixRoute[1]};
+  const data=practice?await dashboard(db,enrollRole(),Date.now(),route):await api("state?"+new URLSearchParams(route));
+  let offers=[];
+  if(screen==="detail"&&data.my?.some(r=>r.id===detailId&&r.status==="open")){
+    offers=practice?await offersFor(db,enrollRole(),detailId):await api("offers?trip="+encodeURIComponent(detailId));
+  }
+  if(version!==epoch)return;
+  state=data;offerList=offers;bootFailed=false;errText="";
+  const snapshot=JSON.stringify({...data,now:0})+JSON.stringify(offers);
+  if(redraw||snapshot!==lastData){lastData=snapshot;render();}
+}
+async function runChange(type,input,success,after){
+  const sig=JSON.stringify([practice?actorRole:"live",type,input]);const last=sessionStorage.getItem("raahi.retry");
+  let pending=null;try{pending=JSON.parse(last);}catch{}
+  const k=pending?.sig===sig?pending.k:ids();sessionStorage.setItem("raahi.retry",JSON.stringify({sig,k}));
+  try{
+    const r=practice?await change(db,enrollRole(),type,input,k):await api("change",{type,input,key:k});
+    sessionStorage.removeItem("raahi.retry");confirmAction=null;
+    if(r.notice){flash(r.notice);return;}
+    if(after)after(r);await reload();flash(success);
+  }catch(e){if(e.status&&e.status<500)sessionStorage.removeItem("raahi.retry");throw e;}
+}
+function routeStrip(){return '<div class="route-line" aria-label="Available shehar">'+CITIES.map(c=>'<span>'+esc(c)+'</span>').join("")+'</div>';}
+function welcome(){
+  const mobile=embedded&&!offlineFile;
+  return '<section class="hero"><h1>Shehar se shehar,<br>poori gaari book karein.</h1><p>Apna pickup, waqt aur kiraya dein. Driver ka offer pasand aaye to ride confirm karein.</p>'+routeStrip()+'</section>'+
+  '<section class="sheet"><h2>'+(offlineFile?"Apna safar shuru karein":"Sawari Sindh account kholein")+'</h2>'+
+  (offlineFile?'<p class="sub">Passenger, driver aur operator apne account se isi app mein kaam karte hain.</p><a class="primary wide" href="'+LIVE_ORIGIN+'/?android=1">Live account kholein</a>':
+    (mobile?'<p class="sub">Browser mein sign in karke pair code lein. Phir isi app mein code daalein.</p><a href="/pair" class="primary wide">Browser se pair code lein</a><hr>'+
+      form("pair",field("Phone ka pair code","code",{hint:"Browser ka diya hua code",max:22}),"Phone link karein"):
+      '<p class="sub">Apne ChatGPT account se sign in karke alag passenger ya driver profile banayein.</p><a class="primary wide" href="/signin-with-chatgpt?return_to=%2F">Sign in karein</a><div class="actions"><a class="secondary wide" href="/Sawari-Sindh-1.2.apk" download>Android APK download karein</a></div>'))+
+  '<div class="actions">'+action("practice","Practice mode kholein","quiet")+'</div></section>';
+}
+function onboard(){return head("Apna profile banayein","Booking confirm hone par aapka mobile number doosri taraf nazar aayega.")+
+  '<section class="sheet">'+profileForm()+'</section>';}
+function profileForm(){return form("profile",field("Aapka naam","name",{val:state?.me?.name,max:55,auto:"name"})+
+  field("Pakistani mobile number","phone",{type:"tel",val:state?.me?.phone,hint:"03xx xxxxxxx",max:17,auto:"tel"}),"Profile save karein");}
+function home(){
+  return head("Safar book karein","Karachi, Thatta, Makli aur Hyderabad ke darmiyan poori gaari.")+
+    '<section class="sheet">'+form("book",'<div class="fields"><label>Kahan se'+citySelect("from","Karachi")+'</label>'+
+    '<button type="button" class="swap" data-action="swap" aria-label="Shehar badlein">'+ico("swap")+'</button><label>Kahan tak'+citySelect("to","Thatta")+'</label></div>'+
+    '<div class="book-grid">'+field("Pickup jagah","pickup",{hint:"Misal: Numaish Chowrangi",max:120})+
+    field("Drop jagah","drop",{hint:"Misal: bus stand ya ghar ka pata",max:120})+'</div>'+
+    '<span class="caption">Kab jana hai?</span><div class="seg"><button type="button" data-mode="now" class="'+(draftMode==="now"?"on":"")+'">Abhi</button><button type="button" data-mode="later" class="'+(draftMode==="later"?"on":"")+'">Advance booking</button></div>'+
+    '<div id="whenBox" '+(draftMode==="now"?"hidden":"")+'>'+field("Tareekh aur waqt (Pakistan)","when",{type:"datetime-local",opt:true,val:pktInput(Date.now()+86400000),min:pktInput(Date.now())})+'</div>'+
+    field("Poori gaari ka kiraya (Rs)","fare",{numeric:true,hint:"Apna offer likhein",max:9})+
+    '<p class="fees">Kiraya safar ke end par driver ko cash dein.</p>',"Drivers se offers lein")+'</section>';
+}
+const statusNames={open:"Offers ka intezar",booked:"Booked",underway:"Safar jari hai",completed:"Mukammal",cancelled:"Cancel",expired:"Waqt guzar gaya",pending:"Review mein",approved:"Manzoor",rejected:"Reject"};
+function statusOf(r){return r.status==="open"&&r.expires<=Date.now()?"expired":r.status;}
+function badge(s){return '<span class="tag '+(["pending","open"].includes(s)?"wait":["cancelled","expired","rejected"].includes(s)?"grey":"")+'">'+(statusNames[s]||esc(s))+'</span>';}
+function tripCard(r,kind){
+  return '<article class="card"><div class="spread"><h3>'+esc(r.from)+' → '+esc(r.to)+'</h3>'+badge(statusOf(r))+'</div><p>'+ico("clock")+' '+esc(time(r.when))+' PKT</p>'+(r.myQuote?'<p class="info">Aapka bheja hua offer '+rs(r.myQuote)+'</p>':'')+'<div class="spread"><span class="amount">'+rs(r.fare??r.offer)+'</span>'+
+    action(kind==="market"?"marketDetail":"detail","Tafseel","secondary",'data-id="'+esc(r.id)+'"')+'</div></article>';
+}
+function trips(){
+  const rows=[...(state.my||[]),...(state.assigned||[])].sort((a,b)=>b.when-a.when);
+  return head("Meri bookings","Aapki passenger aur driver bookings.")+(rows.length?rows.map(r=>tripCard(r,"mine")).join(""):empty("Abhi koi booking nahin hai." )+go("home","Safar book karein","primary"));
+}
+function driver(){
+  const s=state.me.driverState;
+  if(s!=="approved")return head("Driver account")+(s==="pending"?note("Aapki application operator ke review mein hai."):s==="rejected"?note("Application approve nahin hui. Gaari ki details theek karke dobara bhejein."):"")+
+    (s==="pending"?'<div class="card"><h3>'+esc(state.me.car)+'</h3><p>'+esc(state.me.plate)+'</p></div>':'<section class="sheet"><h2>Gaari register karein</h2><p class="sub">Operator aapki gaari aur licence check karne ke baad requests kholta hai.</p>'+form("driverApply",field("Gaari ka model","car",{hint:"Toyota Corolla 2021",max:55})+field("Number plate","plate",{hint:"ABC-123",max:20}),"Approval ke liye bhejein")+'</section>');
+  const rows=state.open.filter(r=>(!fixRoute[0]||r.from===fixRoute[0])&&(!fixRoute[1]||r.to===fixRoute[1]));
+  return head("Driver requests","Apne route ki request kholein aur kiraya offer karein.")+
+    '<div class="note spread"><span>Available wallet <b>'+rs(state.wallet.balance-state.wallet.held)+'</b></span>'+go("wallet","Wallet","quiet")+'</div>'+
+    '<div class="fields"><label>Kahan se'+citySelect("filterFrom",fixRoute[0],true)+'</label><label>Kahan tak'+citySelect("filterTo",fixRoute[1],true)+'</label></div>'+
+    (rows.length?rows.map(r=>tripCard(r,"market")).join(""):empty("Is waqt is route par khuli request nahin hai."))+
+    '<div class="actions">'+action("refresh","Requests refresh karein")+'</div>';
+}
+function contactBlock(c){
+  if(!c)return "";return '<div class="card"><h3>'+esc(c.name)+'</h3>'+(c.car?'<p>'+esc(c.car)+' · '+esc(c.plate)+'</p>':'')+
+    '<p>Mobile <b>'+esc(c.phone)+'</b></p>'+(!practice?'<div class="actions"><a class="secondary" href="tel:'+esc(c.phone)+'">Call karein</a></div>':'')+'</div>';
+}
+function detail(){
+  const mine=state.my.find(t=>t.id===detailId),assigned=state.assigned.find(t=>t.id===detailId),r=mine||assigned||state.open.find(t=>t.id===detailId);
+  if(!r)return head("Booking")+empty("Request ab available nahin hai.")+go("trips","Meri bookings");
+  const phase=statusOf(r),driverView=!mine&&!assigned;
+  let out=go(driverView?"driver":"trips","Wapas","quiet")+head(esc(r.from)+" → "+esc(r.to))+
+    '<section class="sheet"><div class="spread">'+badge(phase)+'<b>'+rs(r.fare??r.offer)+'</b></div><div class="flow"><div><b>Rawangi</b> '+esc(time(r.when))+' PKT'+(r.instant?" · Abhi ki request":" · Advance booking")+'</div>'+
+    (r.pickup?'<div><b>Pickup</b> '+esc(r.pickup)+'</div><div><b>Drop</b> '+esc(r.drop)+'</div>':'')+'</div>'+
+    ((assigned||driverView)?'<p class="fees">Platform fee '+rate(r.rate)+' · '+rs(r.fee??moneyFee(r.offer,r.rate))+' is kiraye par</p>':'')+
+    (r.pin?'<p>Driver ko pickup par yeh PIN dein <b class="pin">'+esc(r.pin)+'</b></p>':'')+'</section>';
+  if(driverView&&phase==="open")out+='<section class="sheet"><h2>Apna kiraya bhejein</h2>'+form("offer",field("Poori gaari ka offer (Rs)","fare",{val:(r.myQuote||r.offer)/100,numeric:true,max:9})+field("Gaari kitni dair masroof hogi? (minutes)","duration",{val:180,numeric:true,max:4})+'<p id="quoteFee" class="fees">Is offer ki fee '+rs(moneyFee(r.myQuote||r.offer,r.rate))+'</p>',r.myQuote?"Offer update karein":"Offer bhejein")+'</section>';
+  if(mine&&phase==="open"){
+    out+='<section><div class="spread"><h2>Driver offers</h2>'+action("refresh","Refresh","quiet")+'</div>'+
+      (offerList.length?offerList.map(x=>'<div class="card"><div class="spread"><h3>'+esc(x.name)+'</h3><b>'+rs(x.fare)+'</b></div><p>'+esc(x.car)+' · '+esc(x.plate)+' · '+esc(x.duration||180)+' min ka andaza</p><div class="actions">'+action("choose","Yeh driver chunein","primary",'data-id="'+esc(x.driver)+'"')+'</div></div>').join(""):empty("Drivers ke offers yahan aayenge. Screen khuli ho to yeh khud update hoti hai."))+'</section>';
+  }
+  if(r.counterparty)out+=contactBlock(r.counterparty);
+  if(assigned&&phase==="booked")out+='<section class="sheet"><h2>Pickup par ride shuru karein</h2>'+form("start",field("Passenger ka 4 digit PIN","pin",{hint:"0000",max:4}),"Ride shuru karein")+'</section>';
+  if(assigned&&phase==="underway")out+='<section class="sheet"><p>Passenger se agreed kiraya <b>'+rs(r.fare)+'</b> cash wasool karein. Completion par wallet se '+rs(r.fee)+' fee kategi.</p><div class="actions">'+action("askFinish","Ride mukammal karein","primary")+'</div></section>';
+  if((mine||assigned)&&["open","booked"].includes(phase))out+='<div class="actions">'+action("askCancel","Booking cancel karein","danger")+'</div>';
+  if(confirmAction)out+='<div class="confirm"><p>'+esc(confirmAction.text)+'</p><div class="actions">'+action("confirm","Haan, confirm karein","primary")+action("dismiss","Wapas","secondary")+'</div></div>';
+  return out;
+}
+function wallet(){
+  if(state.me.driverState!=="approved")return head("Driver wallet")+note("Wallet driver approval ke baad khulta hai.")+go("driver","Driver account");
+  const w=state.wallet,wrows=state.ledger;
+  return head("Driver wallet")+'<section class="hero"><p>Available balance</p><strong class="stat">'+rs(w.balance-w.held)+'</strong><p>Total '+rs(w.balance)+' · Bookings ke liye reserve '+rs(w.held)+'</p></section>'+
+    '<section class="sheet"><h2>Wallet top-up</h2><p class="sub">'+esc(state.settings.payment||"Operator ko payment dein aur uski receipt ka reference yahan bhejein. Approval ke baad balance add hoga.")+'</p>'+
+    form("topup",field("Raqam (Rs)","amount",{numeric:true,max:9})+field("Payment ya receipt reference","reference",{max:64}),"Top-up review ke liye bhejein")+'</section>'+
+    '<section class="sheet"><h2>Top-up requests</h2>'+(state.topups.length?state.topups.map(t=>'<div class="ledger spread"><span>'+esc(t.reference)+'<br><b>'+rs(t.amount)+'</b></span>'+badge(t.status)+'</div>').join(""):empty("Abhi koi top-up request nahin hai."))+'</section>'+
+    '<section class="sheet"><h2>Wallet history</h2>'+(wrows.length?wrows.map(l=>'<div class="ledger spread"><div><b>'+esc(l.label)+'</b><div class="small muted">'+esc(l.detail)+' · '+esc(time(l.time))+'</div></div><strong>'+(l.amount>=0?"+":"−")+rs(Math.abs(l.amount))+'</strong></div>').join(""):empty("Wallet ki entries yahan dikhengi."))+'</section>';
+}
+function manage(){
+  if(!state.admin)return head("Access nahin hai");
+  return head("Operator panel","Driver approvals, wallet top-ups aur platform ki kamai.")+
+    '<div class="metric-grid"><div class="metric"><small>Platform fees</small><strong>'+rs(state.stats.revenue)+'</strong></div><div class="metric"><small>Mukammal rides</small><strong>'+state.stats.completed+'</strong></div></div>'+
+    '<section class="sheet"><h2>Driver approvals</h2>'+(state.applications.length?state.applications.map(x=>'<div class="ledger"><h3>'+esc(x.name)+'</h3><p>'+esc(x.car)+' · '+esc(x.plate)+' · '+esc(x.phone)+'</p><p class="info">Licence aur gaari ki tasdeeq ke baad approve karein.</p><div class="actions">'+reviewButtons("driverReview",x.id)+'</div></div>').join(""):empty("Koi application pending nahin hai."))+'</section>'+
+    '<section class="sheet"><h2>Top-up approvals</h2>'+(state.pending.length?state.pending.map(t=>'<div class="ledger"><div class="spread"><b>'+esc(t.name)+'</b><b>'+rs(t.amount)+'</b></div><p>Reference '+esc(t.reference)+'</p><p class="info">Payment apne record mein dekh kar approve karein.</p><div class="actions">'+reviewButtons("topupReview",t.id)+'</div></div>').join(""):empty("Koi payment pending nahin hai."))+'</section>'+
+    '<section class="sheet"><h2>Fee aur payment details</h2>'+form("settings",field("Nayi bookings ki platform fee (%)","percent",{val:state.settings.rate/100,numeric:true,max:6})+'<label>Driver ko top-up kaise karna hai?<textarea name="payment" maxlength="260" placeholder="Payment ka tareeqa aur receipt reference ki hidayaat">'+esc(state.settings.payment)+'</textarea></label>',"Settings save karein")+'</section>';
+}
+function reviewButtons(act,id){return action("review","Approve","primary",'data-kind="'+act+'" data-id="'+esc(id)+'" data-yes="1"')+action("review","Reject","secondary",'data-kind="'+act+'" data-id="'+esc(id)+'" data-yes="0"');}
+function account(){return head("Mera account")+(state.admin?'<div class="card spread"><h3>Operator controls</h3>'+go("manage","Panel kholein","primary")+'</div>':'')+'<section class="sheet">'+profileForm()+'</section><div class="actions">'+(practice?action("leavePractice","Practice band karein"):action("logout","Sign out","secondary"))+'</div>';}
+function render(){
+ toolsBar.innerHTML=state?.me?'<button class="top-btn" data-go="account">'+ico("account")+' Account</button>':"";
+ nav.innerHTML="";
+ if(bootFailed){main.innerHTML=head("Connection dobara karein")+'<div class="error">'+esc(errText)+'</div>'+action("refresh","Dobara koshish karein","primary")+' '+action("practice","Practice mode");return;}
+ if(!state){main.innerHTML=(offlineFile&&query.has("connection")?note("Online service khul nahin saki. Internet check karke live account dobara kholein."):"")+welcome();return;}
+ const banner=practice?'<div class="note practice"><b>Practice · isi phone par</b><select id="persona" aria-label="Practice account">'+[["passenger","Musafir"],["driver","Driver"],["operator","Operator"]].map(x=>'<option value="'+x[0]+'" '+(actorRole===x[0]?"selected":"")+'>'+x[1]+'</option>').join("")+'</select>'+action("leavePractice","Band karein","quiet")+'</div>':"";
+ if(!state.me){main.innerHTML=banner+onboard();return;}
+ nav.innerHTML=[["home","Safar"],["trips","Bookings"],["driver","Driver"],["wallet","Wallet"]].map(([id,t])=>'<button data-go="'+id+'" class="'+(id===screen?"active":"")+'">'+ico(id)+t+'</button>').join("");
+ const body=({home,trips,driver,wallet,account,manage,detail}[screen]||home)();
+ main.innerHTML=banner+body;
+}
+function keepPage(){try{history.pushState({raahi:screen,trip:detailId},"",location.href);}catch(e){/* file:// has origin null - history API is unavailable */}}
+window.addEventListener("popstate",ev=>{if(!state?.me)return;screen=ev.state?.raahi||"home";detailId=ev.state?.trip||"";confirmAction=null;reload().catch(e=>flash(e.message));});
+function navigate(to){if(to!==screen){screen=to;keepPage();}confirmAction=null;render();window.scrollTo(0,0);if(to==="trips"||to==="driver"||to==="manage"||to==="wallet")reload(false).catch(e=>flash(e.message));}
+async function startPractice(){
+ practice=true;actorRole=localStorage.getItem(modeKey)||"passenger";db=await DeviceRecords.open();await initPractice(db);
+ screen=actorRole==="driver"?"driver":actorRole==="operator"?"manage":"home";await reload();
+}
+async function boot(){
+ if(!offlineFile&&location.pathname==="/pair"){
+   main.innerHTML=head("Apna Android phone link karein","Yeh code sirf apni Sawari Sindh app mein daalein. Code paanch minute tak chalega.")+'<div class="sheet" id="pairPanel">'+action("makeCode","Pair code dikhayein","primary")+'</div>';return;
+ }
+ try{if(practice)await startPractice();else if(offlineFile)render();else await reload();}
+ catch(e){if(e.status===401){state=null;localStorage.removeItem(tokenKey);}else{bootFailed=true;errText=e.message;}render();}
+}
+async function withButton(btn,fn){if(busy)return;busy=true;if(btn)btn.disabled=true;try{await fn();}catch(e){flash(e.message||"Dobara koshish karein.");}finally{busy=false;if(btn)btn.disabled=false;}}
+document.addEventListener("submit",e=>{
+ const f=e.target;if(!f.dataset.form)return;e.preventDefault();
+ withButton(e.submitter,async()=>{
+ const d=Object.fromEntries(new FormData(f)),name=f.dataset.form;
+ if(name==="pair"){const result=await api("pair/redeem",{code:d.code});localStorage.setItem(tokenKey,result.token);await reload();flash("Phone link ho gaya.");return;}
+ if(name==="book"){d.mode=draftMode;if(d.mode==="later"){d.when=new Date(d.when+"+05:00").getTime();if(!Number.isFinite(d.when))throw Error("Tareekh aur waqt select karein.");}
+  await runChange("book",d,"Request drivers ko bhej di gayi.",r=>{detailId=r.id;screen="detail";keepPage();});return;}
+ if(name==="offer"||name==="start")d.trip=detailId;
+ const messages={profile:"Profile save ho gaya.",driverApply:"Application bhej di gayi.",topup:"Top-up review ke liye bhej diya.",offer:"Aapka offer passenger ko mil gaya.",start:"Ride shuru ho gayi.",settings:"Settings save ho gayin."};
+ await runChange(name,d,messages[name],name==="offer"?()=>screen="driver":undefined);
+ });
+});
+document.addEventListener("click",e=>{
+ const b=e.target.closest("button");if(!b)return;
+ if(b.dataset.go){if(state?.me)navigate(b.dataset.go);return;}
+ if(b.dataset.mode){draftMode=b.dataset.mode;document.getElementById("whenBox").hidden=draftMode==="now";main.querySelectorAll("[data-mode]").forEach(x=>x.classList.toggle("on",x.dataset.mode===draftMode));return;}
+ const act=b.dataset.action;if(!act)return;
+ withButton(b,async()=>{
+  if(act==="practice"){await startPractice();return;}
+  if(act==="leavePractice"){practice=false;state=null;screen="home";confirmAction=null;try{history.replaceState(null,"",location.pathname+(embedded&&!offlineFile?"?android=1":""));}catch(e){}await boot();return;}
+  if(act==="makeCode"){const p=await api("pair/make",{});const s=p.code;document.getElementById("pairPanel").innerHTML='<p>App mein yeh code daalein</p><p class="paircode">'+esc(s.slice(0,5)+"-"+s.slice(5,10)+"-"+s.slice(10))+'</p><p class="info">Sawari Sindh app mein wapas jaa kar “Phone link karein” dabayein.</p>';return;}
+  if(act==="logout"){const paired=!!localStorage.getItem(tokenKey);await api("logout",{});localStorage.removeItem(tokenKey);state=null;if(paired){await boot();}else location.href="/signout-with-chatgpt?return_to=%2F";return;}
+  if(act==="refresh"){if(bootFailed){bootFailed=false;await boot();}else{await reload();flash("Taza maloomat aa gayi.");}return;}
+  if(act==="swap"){const f=b.closest("form");[f.elements.from.value,f.elements.to.value]=[f.elements.to.value,f.elements.from.value];return;}
+  if(act==="detail"||act==="marketDetail"){detailId=b.dataset.id;screen="detail";keepPage();confirmAction=null;await reload();window.scrollTo(0,0);return;}
+  if(act==="review"){await runChange(b.dataset.kind,{id:b.dataset.id,yes:b.dataset.yes==="1"},"Faisla save ho gaya.");return;}
+  if(act==="choose"){const o=offerList.find(x=>x.driver===b.dataset.id);confirmAction={type:"select",input:{trip:detailId,driver:o.driver},text:o.name+" ke saath "+rs(o.fare)+" mein booking confirm karein?"};render();}
+  if(act==="askCancel"){confirmAction={type:"cancel",input:{trip:detailId},text:"Is booking ko cancel karein? Reserve fee release ho jayegi."};render();}
+  if(act==="askFinish"){confirmAction={type:"finish",input:{trip:detailId},text:"Cash mil gaya aur ride mukammal hai? Platform fee wallet se kategi."};render();}
+  if(["choose","askCancel","askFinish"].includes(act)){main.querySelector(".confirm")?.scrollIntoView({block:"center"});return;}
+  if(act==="dismiss"){confirmAction=null;render();return;}
+  if(act==="confirm"&&confirmAction)await runChange(confirmAction.type,confirmAction.input,"Booking update ho gayi.");
+ });
+});
+document.addEventListener("change",e=>{
+ const x=e.target;
+ if(x.id==="persona"){actorRole=x.value;localStorage.setItem(modeKey,actorRole);screen=actorRole==="driver"?"driver":actorRole==="operator"?"manage":"home";confirmAction=null;reload().catch(e=>flash(e.message));}
+ if(x.name==="filterFrom"||x.name==="filterTo"){fixRoute[x.name==="filterFrom"?0:1]=x.value;reload().catch(e=>flash(e.message));}
+});
+document.addEventListener("input",e=>{if(e.target.name==="fare"&&screen==="detail"){const r=state.open.find(t=>t.id===detailId);if(r){const v=Number(e.target.value);document.getElementById("quoteFee").textContent=v>0?"Is offer ki fee "+rs(moneyFee(Math.round(v*100),r.rate)):"";}}});
+async function tick(){
+ if(tickBusy||busy||!state?.me||document.hidden||!["trips","driver","detail","manage","wallet"].includes(screen)||confirmAction||main.querySelector("form :focus")||main.querySelector("form[data-dirty]"))return;
+ tickBusy=true;try{await reload(false);}catch(e){if(e.status===401){state=null;render();}else if(!main.querySelector(".sync-status")){const p=document.createElement("p");p.className="error sync-status";p.textContent="Connection ruk gaya hai. Aakhri mili hui maloomat dikh rahi hai.";main.prepend(p);}}finally{tickBusy=false;}
+}
+document.addEventListener("input",e=>{e.target.closest("form")?.setAttribute("data-dirty","1");});
+window.setInterval(tick,12000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)tick();});
+boot();
+</script></body></html>

@@ -1,0 +1,12 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'pk.raahi.sindh'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'pk.raahi.sindh.rides'
+        minSdk 26
+        targetSdk 34
+        versionCode 3
+        versionName '1.2'
+    }
+}
