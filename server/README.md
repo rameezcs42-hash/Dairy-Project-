@@ -100,7 +100,7 @@ and opens the firewall. Point the domain's DNS at the server first.
 Upload the APK after the app is built:
 
 ```bash
-scp app/build/outputs/apk/release/Sawari-Sindh-1.6.apk root@SERVER:/srv/sawari/public/
+scp app/build/outputs/apk/release/Sawari-Sindh-1.7.apk root@SERVER:/srv/sawari/public/
 ```
 
 ## Deploy to Render (free, for the beta)

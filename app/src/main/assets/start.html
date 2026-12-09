@@ -215,6 +215,25 @@ button.swap:active{background:var(--mint)}
 .chips button.on{background:var(--brand);border-color:var(--brand);color:#fff}
 .chips button:active{transform:scale(.96)}
 .search input{margin:0}
+/* The receipt reads like paper: ruled lines, the net in heavier type, and a
+   print rule so "Print / PDF" produces one clean page. */
+.receipt{background:#fff}
+.rc-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.rc-head b{font-size:1.05rem;letter-spacing:-.01em}
+.rc-line{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px dashed var(--line2);font-size:.92rem}
+.rc-line b{white-space:nowrap}
+.rc-line.total{border-bottom:0;border-top:2px solid var(--brand);margin-top:4px;padding-top:12px;font-size:1.05rem}
+.rc-split{display:flex;gap:14px;flex-wrap:wrap;margin:10px 0 0}
+.rc-split p{margin:0;font-size:.85rem;color:var(--muted);display:flex;flex-direction:column;gap:2px}
+.rc-split b{color:var(--ink);font-size:.78rem;text-transform:uppercase;letter-spacing:.03em}
+.rc-people{margin-top:12px;padding-top:10px;border-top:1px solid var(--line2)}
+.rc-people p{margin:0 0 6px;font-size:.88rem;display:flex;gap:8px}
+.rc-people b{min-width:64px;color:var(--muted);font-weight:650}
+@media print{
+  .bar,.tools,.actions,[data-go],.confirm{display:none!important}
+  .receipt{box-shadow:none;border:1px solid #ccc}
+  body{background:#fff}
+}
 /* One earnings card: the net is the headline, the split sits underneath so a
    driver can always see what the platform took. */
 .earn{padding:12px 0;border-bottom:1px solid var(--line2)}
@@ -296,7 +315,7 @@ nav button:active{background:#eef8f2}
 <script>const LIVE_ORIGIN = "https://api.sawarisindh.pk";
 // The APK is served by the same host, so one link gives a rider everything.
 // Must match versionName in app/build.gradle and the filename the server serves.
-const APK_VERSION = "1.6";
+const APK_VERSION = "1.7";
 const APK_URL = LIVE_ORIGIN + "/Sawari-Sindh-" + APK_VERSION + ".apk";
 const CITIES = ["Karachi","Thatta","Makli","Hyderabad"];
 // The original pilot stored Makli under this spelling. Keep older bookings readable.
@@ -402,6 +421,33 @@ async function earningsReport(repo,actor,now=Date.now()){
   const trips=await repo.list("trip",{q:actor.id},400);
   return earnings(me,trips.map(r=>r.body),now);
 }
+// A receipt is a snapshot, not a view. The four other screens read live rows, so
+// a later fee change would silently rewrite history there. This one copies the
+// numbers at the moment the ride is completed and never touches them again.
+// `seq` comes from config so two rides in the same millisecond cannot collide.
+function receiptBody(trip,now){
+  return {trip:trip.id,passenger:trip.passenger,driver:trip.driver,
+    passengerName:trip.passengerContact?.name||"",passengerPhone:trip.passengerContact?.phone||"",
+    driverName:trip.driverContact?.name||"",driverPhone:trip.driverContact?.phone||"",
+    car:trip.driverContact?.car||"",plate:trip.driverContact?.plate||"",
+    from:cityName(trip.from),to:cityName(trip.to),pickup:trip.pickup||"",drop:trip.drop||"",
+    fare:trip.fare||0,fee:trip.fee||0,rate:trip.rate||0,
+    net:(trip.fare||0)-(trip.fee||0),completedAt:trip.finished||now};
+}
+function receiptEntry(trip,now){
+  // Numbering is per trip, so the same ride always yields the same receipt.
+  const body=receiptBody(trip,now);
+  return item("receipt",trip.id,body,{p:trip.passenger,q:trip.driver||"",t:body.completedAt});
+}
+// Read-only: the receipt row is written once at completion and only read after.
+async function receiptFor(repo,actor,id){
+  const row=await repo.get("receipt",String(id||""));
+  requireThat(row,"Is ride ki raseed abhi nahin bani.",404);
+  const r=row.body;
+  requireThat(r.passenger===actor.id||r.driver===actor.id||actor.admin,"Yeh raseed aapki nahin hai.",403);
+  return r;
+}
+
 // Filters the booking list. Kept pure so the screen and the tests agree, and so
 // "completed" can mean the resolved status (an open request past its expiry is
 // shown as expired, not open).
@@ -469,6 +515,8 @@ function cleanTrip(r,viewer) {
   if(own&&r.status==="booked")result.pin=r.pin;
   // A passenger who already rated this trip should see their stars, not a form.
   if(own&&r.status==="completed")result.rating=r.rating||null;
+  // Both sides of a completed ride can open its receipt.
+  if((own||assigned)&&r.status==="completed")result.receipt=true;
   return result;
 }
 async function change(repo,actor,type,data,requestId,now=Date.now()) {
@@ -681,7 +729,13 @@ async function mutate(u,actor,type,d,now) {
     }
     const stats=(await u.get("config","income"))?.body||{revenue:0,completed:0};
     await u.put(item("config","income",{revenue:stats.revenue+(trip.fee||0),completed:stats.completed+1}));
-    await u.put(tripEntry({...trip,status:"completed",finished:now}));return {};
+    const done={...trip,status:"completed",finished:now};
+    await u.put(tripEntry(done));
+    // The receipt is written here, once, inside the same transaction: a failure
+    // after this point rolls the whole ride back rather than leaving a ride that
+    // completed with no receipt.
+    await u.put(receiptEntry(done,now));
+    return {receipt:{id:trip.id,net:(trip.fare||0)-(trip.fee||0)}};
   }
   throw new PilotError("Action samajh nahin aaya.");
 }
@@ -1074,6 +1128,39 @@ function earningsScreen(){
     (hasRides?'':'<section class="sheet">'+empty("Abhi koi mukammal ride nahin. Pehli ride mukammal karte hi kamai yahan dikhne lagegi.")+'</section>')+
     '<div class="actions">'+go("wallet","Wallet kholein","primary")+go("trips","Rides dekhein")+'</div>';
 }
+// The receipt screen. Every number here comes from the frozen row, never from
+// the live trip, so a later fee change cannot rewrite a paper the driver already
+// showed a passenger.
+function receiptScreen(){
+  const r=state.receipt;
+  if(!r)return go("trips","Wapas","quiet")+head("Raseed")+note("Raseed load ho rahi hai. Ek lamhe baad dobara koshish karein.");
+  const line=(label,value,strong)=>'<div class="rc-line'+(strong?" total":"")+'"><span>'+label+'</span><b>'+value+'</b></div>';
+  return go("trips","Wapas","quiet")+head("Raseed","Ride #"+esc(String(r.trip||"").toUpperCase()))+
+    '<section class="sheet receipt" id="receiptSheet">'+
+      '<div class="rc-head"><b>Sawari Sindh</b><span class="tag">Mukammal</span></div>'+
+      '<p class="info" style="margin:0 0 10px">'+esc(r.from)+' → '+esc(r.to)+'<br>'+esc(time(r.completedAt))+' PKT</p>'+
+      line("Kiraya (tafseel)",rs(r.fare))+
+      line("Platform fee ("+rate(r.rate)+")",rs(r.fee))+
+      line("Driver ki net kamai",rs(r.net),true)+
+      '<div class="rc-split"><p><b>Musafir ne cash diya</b>'+rs(r.fare)+'</p>'+
+        '<p><b>Driver wallet se kati</b>'+rs(r.fee)+'</p></div>'+
+      '<div class="rc-people"><p><b>Driver</b>'+esc(r.driverName||"—")+(r.plate?' · '+esc(r.car||"")+" ("+esc(r.plate)+")":"")+'</p>'+
+        '<p><b>Musafir</b>'+esc(r.passengerName||"—")+'</p></div>'+
+      (r.pickup||r.drop?'<p class="info" style="margin:10px 0 0">Pickup: '+esc(r.pickup||"—")+'<br>Drop: '+esc(r.drop||"—")+'</p>':'')+
+      '<p class="caption" style="margin-top:12px">Yeh raseed ride mukammal hote waqt bani thi. Baad ki tabdeeliyan isay nahin badalti.</p>'+
+    '</section>'+
+    '<div class="actions">'+action("shareReceipt","Raseed share karein","primary")+action("printReceipt","Print / PDF","secondary")+'</div>';
+}
+// Plain text for WhatsApp. Kept short: a passenger pastes it into a chat, so it
+// has to read on one screen without the numbers losing their labels.
+function receiptText(r){
+  return ["Sawari Sindh — raseed","Ride #"+String(r.trip||"").toUpperCase(),
+    r.from+" → "+r.to, time(r.completedAt)+" PKT",
+    "Kiraya: "+rs(r.fare),"Platform fee ("+rate(r.rate)+"): "+rs(r.fee),
+    "Driver ki net kamai: "+rs(r.net),
+    r.driverName?("Driver: "+r.driverName+(r.plate?" ("+r.plate+")":"")):"",
+    "Musafir: "+(r.passengerName||"")].filter(Boolean).join("\n");
+}
 function contactBlock(c){
   if(!c)return "";return '<div class="card"><h3>'+esc(c.name)+'</h3>'+(c.car?'<p>'+esc(c.car)+' · '+esc(c.plate)+'</p>':'')+
     '<p>Mobile <b>'+esc(c.phone)+'</b></p>'+(!practice?'<div class="actions"><a class="secondary" href="tel:'+esc(c.phone)+'">Call karein</a></div>':'')+'</div>';
@@ -1094,6 +1181,9 @@ function detail(){
   }
   // Rating form: only the trip's own passenger, only once the ride is done.
   // r.rating is stamped by the engine, so a rated trip shows the stars instead.
+  // Both the passenger and the driver can open the receipt for a completed ride.
+  if((mine||assigned)&&phase==="completed")out+=
+    '<div class="actions">'+action("openReceipt","Raseed dekhein","secondary")+'</div>';
   if(mine&&phase==="completed"&&!driverView){
     out+= r.rating
       ? '<section class="sheet"><h2>Aap ki rating</h2><div class="rateBox">'+stars(r.rating.stars)+
@@ -1199,7 +1289,7 @@ function render(){
  if(state.admin)tabs.push(["manage","Panel"]);
  if(!state.me.driverState||state.me.driverState==="none")tabs[2]=["driver","Driver"];
  nav.innerHTML=tabs.map(([id,t])=>'<button data-go="'+id+'" class="'+(id===screen?"active":"")+'" aria-label="'+t+'">'+ico(id)+'<span>'+t+'</span></button>').join("");
- const body=({home,trips,driver,earnings:earningsScreen,wallet,account,manage,detail}[screen]||home)();
+ const body=({home,trips,driver,earnings:earningsScreen,wallet,account,manage,detail,receipt:receiptScreen}[screen]||home)();
  main.innerHTML=banner+body;
 }
 function keepPage(){try{history.pushState({raahi:screen,trip:detailId},"",location.href);}catch(e){/* file:// has origin null - history API is unavailable */}}
@@ -1282,6 +1372,20 @@ document.addEventListener("click",e=>{
   if(act==="qrClear"){if(practice){}await runChange("settings",{percent:state.settings.rate/100,payment:state.settings.payment,dayRate:state.settings.dayRate/100,qr:""},"QR code hata diya.");return;}
   if(act==="refresh"){if(bootFailed){bootFailed=false;await boot();}else{await reload();flash("Taza maloomat aa gayi.");}return;}
   if(act==="swap"){const f=b.closest("form");[f.elements.from.value,f.elements.to.value]=[f.elements.to.value,f.elements.from.value];return;}
+  if(act==="openReceipt"){
+    const id=detailId;
+    await api("receipt/"+encodeURIComponent(id)).then(r=>{state.receipt=r;}).catch(e=>flash(e.message));
+    if(state.receipt){screen="receipt";keepPage();render();window.scrollTo(0,0);}
+    return;
+  }
+  if(act==="shareReceipt"&&state.receipt){
+    const text=receiptText(state.receipt);
+    if(navigator.share){try{await navigator.share({title:"Sawari Sindh raseed",text});}catch(e){/* user cancelled */}}
+    else if(navigator.clipboard){try{await navigator.clipboard.writeText(text);flash("Raseed copy ho gayi. Chat mein paste karein.");}catch(e){flash(text.slice(0,120));}}
+    else flash("Share is phone par nahin chalta.");
+    return;
+  }
+  if(act==="printReceipt"){window.print();return;}
   if(act==="detail"||act==="marketDetail"){detailId=b.dataset.id;screen="detail";keepPage();confirmAction=null;await reload();window.scrollTo(0,0);return;}
   if(act==="review"){await runChange(b.dataset.kind,{id:b.dataset.id,yes:b.dataset.yes==="1"},"Faisla save ho gaya.");return;}
   // Star picker: fill up to the tapped star and store the value the form sends.

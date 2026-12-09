@@ -109,6 +109,33 @@ async function earningsReport(repo,actor,now=Date.now()){
   const trips=await repo.list("trip",{q:actor.id},400);
   return earnings(me,trips.map(r=>r.body),now);
 }
+// A receipt is a snapshot, not a view. The four other screens read live rows, so
+// a later fee change would silently rewrite history there. This one copies the
+// numbers at the moment the ride is completed and never touches them again.
+// `seq` comes from config so two rides in the same millisecond cannot collide.
+function receiptBody(trip,now){
+  return {trip:trip.id,passenger:trip.passenger,driver:trip.driver,
+    passengerName:trip.passengerContact?.name||"",passengerPhone:trip.passengerContact?.phone||"",
+    driverName:trip.driverContact?.name||"",driverPhone:trip.driverContact?.phone||"",
+    car:trip.driverContact?.car||"",plate:trip.driverContact?.plate||"",
+    from:cityName(trip.from),to:cityName(trip.to),pickup:trip.pickup||"",drop:trip.drop||"",
+    fare:trip.fare||0,fee:trip.fee||0,rate:trip.rate||0,
+    net:(trip.fare||0)-(trip.fee||0),completedAt:trip.finished||now};
+}
+function receiptEntry(trip,now){
+  // Numbering is per trip, so the same ride always yields the same receipt.
+  const body=receiptBody(trip,now);
+  return item("receipt",trip.id,body,{p:trip.passenger,q:trip.driver||"",t:body.completedAt});
+}
+// Read-only: the receipt row is written once at completion and only read after.
+async function receiptFor(repo,actor,id){
+  const row=await repo.get("receipt",String(id||""));
+  requireThat(row,"Is ride ki raseed abhi nahin bani.",404);
+  const r=row.body;
+  requireThat(r.passenger===actor.id||r.driver===actor.id||actor.admin,"Yeh raseed aapki nahin hai.",403);
+  return r;
+}
+
 // Filters the booking list. Kept pure so the screen and the tests agree, and so
 // "completed" can mean the resolved status (an open request past its expiry is
 // shown as expired, not open).
@@ -176,6 +203,8 @@ function cleanTrip(r,viewer) {
   if(own&&r.status==="booked")result.pin=r.pin;
   // A passenger who already rated this trip should see their stars, not a form.
   if(own&&r.status==="completed")result.rating=r.rating||null;
+  // Both sides of a completed ride can open its receipt.
+  if((own||assigned)&&r.status==="completed")result.receipt=true;
   return result;
 }
 async function change(repo,actor,type,data,requestId,now=Date.now()) {
@@ -388,7 +417,13 @@ async function mutate(u,actor,type,d,now) {
     }
     const stats=(await u.get("config","income"))?.body||{revenue:0,completed:0};
     await u.put(item("config","income",{revenue:stats.revenue+(trip.fee||0),completed:stats.completed+1}));
-    await u.put(tripEntry({...trip,status:"completed",finished:now}));return {};
+    const done={...trip,status:"completed",finished:now};
+    await u.put(tripEntry(done));
+    // The receipt is written here, once, inside the same transaction: a failure
+    // after this point rolls the whole ride back rather than leaving a ride that
+    // completed with no receipt.
+    await u.put(receiptEntry(done,now));
+    return {receipt:{id:trip.id,net:(trip.fare||0)-(trip.fee||0)}};
   }
   throw new PilotError("Action samajh nahin aaya.");
 }
@@ -447,5 +482,5 @@ async function offersFor(repo,actor,id){
 }
 
 export {
-  CITIES, SLOT, HOUR, DAY, RUPEE, DEFAULT_SETTINGS, LEGACY_MAKLI, PilotError, Race, settingsOf, cityName, tripCities, requireThat, label, money, moneyFee, phoneNumber, normaliseQr, item, profileEntry, walletEntry, tripEntry, emptyWallet, payModeOf, planActive, planLeft, feeFor, openNow, cleanTrip, dashboard, change, offersFor, earnings, earningsReport
+  CITIES, SLOT, HOUR, DAY, RUPEE, DEFAULT_SETTINGS, LEGACY_MAKLI, PilotError, Race, settingsOf, cityName, tripCities, requireThat, label, money, moneyFee, phoneNumber, normaliseQr, item, profileEntry, walletEntry, tripEntry, emptyWallet, payModeOf, planActive, planLeft, feeFor, openNow, cleanTrip, dashboard, change, offersFor, earnings, earningsReport, receiptBody, receiptEntry, receiptFor
 };

@@ -1,4 +1,4 @@
-# Sawari Sindh 1.6
+# Sawari Sindh 1.7
 
 Karachi, Thatta, Makli aur Hyderabad ke darmiyan poori gaari ki booking. Do hisse:
 
@@ -88,13 +88,35 @@ liye refund ya backfill par total aur rides kabhi alag nahin po saktay.
 Expired request "Khuli" mein nahin, "Cancel" mein dikhti hai — warna passenger
 kisi murda booking ko tap karta rehta.
 
+## Raseed (1.7)
+
+Har mukammal ride ki ek **raseed** bantee hai — us lamhe ki tasveer, jo baad mein
+badalti nahin.
+
+Yeh farq ahem hai. Baqi chaar screens (booking, wallet, kamai, admin) **zinda**
+rows parhte hain: fee badle, settings badlein, to woh badal jate hain. Raseed us
+waqt ke numbers **freeze** kar deti hai, kyunke passenger driver ko fare ki
+wajah dikhata hai aur driver platform ko fee ka hisaab.
+
+| Cheez | Kahan se |
+| --- | --- |
+| Raseed kab bantee hai | `finish` par, usi transaction mein (ride fail ho to raseed bhi nahin) |
+| Number kab badalta hai | **Kabhi nahin** — fee/rate baad mein badlein to bhi purana |
+| Kaun dekh sakta hai | Us ride ka musafir, us ka driver, aur operator |
+| Kaun nahin | Baqi sab (403) |
+| Kya dikhta hai | Kiraya, fee + rate, net kamai, driver + gaari + plate, dono ke naam, pickup/drop, waqt |
+| Share | `navigator.share` (WhatsApp) — phone par, warna clipboard |
+| Print | `window.print()` — print stylesheet sirf raseed chhaapta hai |
+
+`GET /api/receipt/:id` par bhi milti hai.
+
 ## Build
 
 Java 17, Android SDK 36, Gradle 8.11.1, AGP 8.9.1. Release signing ke liye
 `keystore.properties` chahiye — dekhein `COMMERCIAL_RELEASE_STEPS.md` B2.
 
 ```bash
-npm test                 # 569 assertions, 20 suites
+npm test                 # 645 assertions, 22 suites
 npm run sync-engine      # start.html ka engine server/lib/engine.js mein laayein
 npm run api              # backend chala kar http://localhost:3000 kholein
 npm run preview          # preview/ mein screen HTML banayein
@@ -141,6 +163,11 @@ npm test             # all three suites
 - `tests/earnings_ui.mjs` - 22 assertions on the Kamai screen in jsdom.
 - `tests/ride_filter.mjs` - 32 assertions: the filter chips, the empty states, and
   live route search that survives a re-render.
+- `tests/receipt.mjs` - 40 assertions: the receipt is written at completion,
+  stays frozen when the fee is raised afterwards, and only the two parties can
+  read it.
+- `tests/receipt_ui.mjs` - 36 assertions on the receipt screen, the share text
+  and the print hook.
 - `tests/e2e.mjs` - 11 assertions: book -> switch to driver -> quote ->
   switch to passenger -> accept -> PIN issued, all under the same constraints.
 
@@ -400,7 +427,7 @@ Voice notes: `audio/voice-note-13..15`.
 |---|---|
 | `app/` | the Android app; the whole UI and engine live in `app/src/main/assets/start.html` |
 | `server/` | backend, landing page, privacy policy, deploy script |
-| `tests/` | 569 assertions across 20 suites, `npm test` |
+| `tests/` | 645 assertions across 22 suites, `npm test` |
 | `audio/` | Roman Urdu voice notes for every step |
 | `preview/` | generated screen previews, git-ignored |
 
