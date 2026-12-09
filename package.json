@@ -25,7 +25,8 @@
     "test:earnings": "node tests/earnings.mjs && node tests/earnings_ui.mjs && node tests/ride_filter.mjs"
   },
   "devDependencies": {
-    "jsdom": "^26.0.0",
-    "java-parser": "^3.0.1"
+    "@electric-sql/pglite": "^0.6.3",
+    "java-parser": "^3.0.1",
+    "jsdom": "^26.0.0"
   }
 }
