@@ -1,7 +1,21 @@
 plugins { id 'com.android.application' }
+
+// Release signing reads from keystore.properties at the repo root (git-ignored).
+// If it is missing - e.g. a fresh clone, CI, or a contributor - the release
+// build still configures, just unsigned, so the project is never un-buildable.
+def keystorePropsFile = rootProject.file('keystore.properties')
+def keystoreProps = new Properties()
+def hasSigning = false
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+    hasSigning = keystoreProps['storeFile'] && keystoreProps['storePassword'] &&
+                 keystoreProps['keyAlias'] && keystoreProps['keyPassword']
+}
+
 android {
     namespace 'pk.raahi.sindh'
     compileSdk 36
+
     defaultConfig {
         applicationId 'pk.raahi.sindh.rides'
         minSdk 26
@@ -9,8 +23,42 @@ android {
         versionCode 4
         versionName '1.3'
     }
+
+    signingConfigs {
+        release {
+            if (hasSigning) {
+                // Paths are resolved relative to the app module.
+                storeFile rootProject.file(keystoreProps['storeFile'])
+                storePassword keystoreProps['storePassword']
+                keyAlias keystoreProps['keyAlias']
+                keyPassword keystoreProps['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            if (hasSigning) signingConfig signingConfigs.release
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+
+    }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+// Fail loudly at the start of a release build if signing is not configured,
+// rather than producing an unsigned artefact that Play Store will bounce.
+gradle.taskGraph.whenReady { graph ->
+    def wantsRelease = graph.allTasks.any { it.name.toLowerCase().contains('release') }
+    if (wantsRelease && !hasSigning) {
+        throw new GradleException(
+            "Release build needs signing. Copy keystore.properties.example to keystore.properties, " +
+            "create the keystore with keytool (see COMMERCIAL_RELEASE_STEPS.md B2), and fill in the values.")
     }
 }

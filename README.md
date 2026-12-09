@@ -132,6 +132,30 @@ scanning it does not pre-fill an amount in the payer's app. If you want a
 scannable payment payload instead of a picture of your QR, say so — it is a
 small change to store the raw string and render it client-side.
 
+## Release signing
+
+`keystore.properties` (git-ignored) drives the release signing config:
+
+```properties
+storeFile=sawari-release.jks
+storePassword=...
+keyAlias=sawari
+keyPassword=...
+```
+
+Behaviour worth knowing:
+
+- **No keystore = release build fails with a clear message.** It does not silently
+  produce an unsigned artefact that Play Store would bounce. The check runs in
+  `gradle.taskGraph.whenReady` and only fires for release tasks, so
+  `assembleDebug` keeps working on any machine.
+- **Passwords are never in the build file** - only read from the properties file.
+- `minifyEnabled` + `shrinkResources` are on for release, with keep rules for the
+  three classes the manifest/framework instantiate (`MainActivity`, `RideClient`,
+  `QrFileChooser`). Without those, an R8 release build crashes on launch.
+- `applicationId` is deliberately **not** suffixed for debug: the WebView origin
+  and the existing install must stay identical between build types.
+
 ## Toolchain upgrade (API 36)
 
 Google Play has required **API 36** for new apps and updates since 31 Aug 2026,

@@ -12,6 +12,11 @@ captures/
 *.apk
 *.aab
 
+# Signing material - NEVER commit these
+keystore.properties
+*.jks
+*.keystore
+
 # Node tooling used by repo tests
 node_modules/
 package-lock.json

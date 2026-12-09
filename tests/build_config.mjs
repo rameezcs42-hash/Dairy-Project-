@@ -52,10 +52,11 @@ const chooser = read("app/src/main/java/pk/raahi/sindh/QrFileChooser.java");
 ok(chooser.includes("onShowFileChooser"), "onShowFileChooser implemented");
 ok(/data-qrfile/.test(read("app/src/main/assets/start.html")), "page has the QR file input it serves");
 
-console.log("\n=== Signing (still outstanding) ===");
-const hasSigning = /signingConfigs/.test(app);
-console.log(hasSigning ? "  ✅ release signingConfig present" : "  ⚠️  no release signingConfig yet - Play Store will reject debug-signed builds");
-console.log(hasSigning ? (pass++, "") : "");
+console.log("\n=== Signing ===");
+ok(/signingConfigs\s*\{/.test(app), "release signingConfig block present");
+ok(/if \(hasSigning\) signingConfig signingConfigs\.release/.test(app),
+   "applied conditionally so a missing keystore does not break the build");
+ok(read("keystore.properties.example").length > 0, "template committed for contributors");
 
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
