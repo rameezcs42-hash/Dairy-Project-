@@ -131,3 +131,19 @@ The QR is stored as an **image**, not as a `UPI:`/`Easypaisa:` payload string, s
 scanning it does not pre-fill an amount in the payer's app. If you want a
 scannable payment payload instead of a picture of your QR, say so — it is a
 small change to store the raw string and render it client-side.
+
+## Commercial release
+
+`COMMERCIAL_RELEASE_STEPS.md` has the full, repo-specific release roadmap and a
+printable checklist. Voice notes are in `audio/` (Urdu, 4 parts).
+
+Two blockers found that are not obvious from the code alone:
+
+1. **`targetSdk 34` will be rejected by Play Console.** Google requires API 36 for
+   new apps and updates since 31 Aug 2026 — that date has passed. Bumping to 36
+   also breaks `onBackPressed()` (Android 16 dispatches nothing there), so the
+   activity needs `OnBackInvokedDispatcher` or a temporary
+   `enableOnBackInvokedCallback="false"`.
+2. **`onShowFileChooser` is missing.** The QR upload input added in 1.3 cannot
+   open a file picker inside the WebView without it. Base64 paste works; file
+   upload does not.
