@@ -197,6 +197,13 @@ State is lost if the activity is recreated while the picker is open (no
 `onSaveInstanceState` for the pending callback). Rare, and the user just picks
 the image again.
 
+## Running a 100-user beta before Play Store
+
+`BETA_100_USERS.md` is the practical guide: role breakdown (needs ~15-20 drivers,
+not just passengers), the pair-code sign-in flow users actually go through, how
+to share one link instead of attaching APKs in WhatsApp groups, and the daily
+checks for the first 48 hours. Voice notes: `audio/voice-note-07..09`.
+
 ## Commercial release
 
 `COMMERCIAL_RELEASE_STEPS.md` has the full, repo-specific release roadmap and a
