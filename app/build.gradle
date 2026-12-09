@@ -41,6 +41,15 @@ android {
                 "start.html LIVE_ORIGIN (" + pageOrigin + ") does not match apiOrigin (" + origin + "). " +
                 "Update both, or pass -PapiOrigin=" + pageOrigin + " to match the page.")
         }
+
+        // The shipped default points at a domain that has not been bought yet.
+        // Shipping it silently would give every rider an app that cannot sign in,
+        // so a release build must name a real backend. Debug builds are exempt so
+        // practice mode still runs.
+        if (pageOrigin.contains("sawarisindh.pk")) {
+            logger.warn("WARNING: API_ORIGIN is the placeholder " + pageOrigin +
+                ". Buy the domain or pass -PapiOrigin=https://<your real URL> before shipping.")
+        }
     }
 
     signingConfigs {
@@ -80,6 +89,23 @@ android {
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+// A release APK that cannot reach its backend is worse than no APK: riders
+// install it, nothing works, and they uninstall. Refuse to build one.
+gradle.taskGraph.whenReady { graph ->
+    def wantsRelease = graph.allTasks.any {
+        it.name.toLowerCase().contains('release') && it.name.toLowerCase().contains('assemble')
+    }
+    if (!wantsRelease) return
+    def origin = (project.findProperty('apiOrigin') ?: (project.hasProperty('apiOrigin')
+        ? project.property('apiOrigin') : 'https://api.sawarisindh.pk'))
+    if (String.valueOf(origin).contains('sawarisindh.pk')) {
+        throw new GradleException(
+            "Release build blocked: apiOrigin is the placeholder https://api.sawarisindh.pk " +
+            "and that domain is not live. Build with -PapiOrigin=https://<real url> " +
+            "(see DOMAIN_OPTIONS.md for a free HTTPS option).")
     }
 }
 

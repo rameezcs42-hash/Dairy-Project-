@@ -224,6 +224,27 @@ State is lost if the activity is recreated while the picker is open (no
 `onSaveInstanceState` for the pending callback). Rare, and the user just picks
 the image again.
 
+## No domain? That is fine, but HTTPS is not optional
+
+The app sets `usesCleartextTraffic="false"`, so it cannot talk to a plain `http://`
+origin at all: no domain and no certificate would mean a silently dead app.
+
+`DOMAIN_OPTIONS.md` covers the four ways through, cheapest first:
+
+1. **IP certificate** - Rs 0. Let's Encrypt now issues for a bare public IPv4 on
+   the shortlived profile, so `DEPLOY` puts HTTPS on `https://<server-ip>` with no
+   domain at all. `server/deploy.sh` does this automatically when `DOMAIN` is empty.
+2. **DuckDNS** - Rs 0, a real hostname. `DUCKDNS_NAME=sawari DUCKDNS_TOKEN=... bash deploy.sh`.
+   Chosen over `sslip.io`/`nip.io` because those share one Let's Encrypt budget
+   across every user - it was exhausted in February 2026 - while `duckdns.org`
+   is on the Public Suffix List, so each name gets its own.
+3. **A real domain** - ~Rs 3,000/year, required before Play Store but not now.
+4. **IP now, domain later** - what most people should do.
+
+`app/build.gradle` now **refuses to build a release** against the placeholder
+`api.sawarisindh.pk`: shipping an APK that cannot reach a backend is worse than
+shipping nothing.
+
 ## Deploying to a VPS (recommended for real users)
 
 `VPS_GUIDE.md` covers buying, de-risking and running a Pakistani/Asian VPS from a

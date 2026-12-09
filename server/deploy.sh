@@ -7,7 +7,9 @@
 # Safe to re-run: it updates in place instead of duplicating anything.
 #
 # Environment (all optional except OPERATOR_PHONE, which it will ask for):
-#   DOMAIN          domain pointing at this server (empty = IP + HTTP only)
+#   DOMAIN          domain pointing at this server (empty = HTTPS on the raw IP)
+#   DUCKDNS_NAME    free DuckDNS subdomain label (e.g. sawari -> sawari.duckdns.org)
+#   DUCKDNS_TOKEN   DuckDNS token for that subdomain
 #   OPERATOR_PHONE  mobile number that becomes the operator account
 #   REPO            git remote to pull from
 #   BRANCH          branch to deploy
@@ -114,7 +116,53 @@ systemctl daemon-reload
 systemctl enable sawari >/dev/null 2>&1
 systemctl restart sawari
 
-# --- Caddy ----------------------------------------------------------------
+# --- DuckDNS (optional free subdomain) -------------------------------------
+# If DUCKDNS_NAME and DUCKDNS_TOKEN are set, point <name>.duckdns.org at this
+# server first. duckdns.org is on the Public Suffix List, so the name gets its
+# own certificate budget instead of sharing one with every other user - unlike
+# sslip.io / nip.io, whose Let's Encrypt budget has been exhausted repeatedly.
+if [ -n "${DUCKDNS_NAME:-}" ] && [ -n "${DUCKDNS_TOKEN:-}" ] && [ -z "$DOMAIN" ]; then
+  say "DuckDNS: $DUCKDNS_NAME.duckdns.org"
+  curl -fsS --max-time 10 \
+    "https://www.duckdns.org/update?domains=$DUCKDNS_NAME&token=$DUCKDNS_TOKEN&ip=" >/dev/null \
+    || say "DuckDNS update fail hui - token ya name check karein"
+  DOMAIN="$DUCKDNS_NAME.duckdns.org"
+fi
+
+# --- HTTPS ----------------------------------------------------------------
+# A domain is convenient, not required. Let's Encrypt issues certificates for a
+# bare public IPv4 (shortlived profile, ~6 days, auto-renewed), so a fresh VPS
+# can serve HTTPS the moment it boots. That matters because the app sets
+# usesCleartextTraffic="false" - it will not talk to a plain http:// origin at
+# all, so "no domain" must not mean "no HTTPS".
+PUBLIC_IP="$(curl -fsS --max-time 5 https://api.ipify.org 2>/dev/null || true)"
+
+if [ -z "$DOMAIN" ] && [ -n "$PUBLIC_IP" ]; then
+  say "HTTPS via IP certificate (koi domain nahi)"
+  if ! command -v caddy >/dev/null; then
+    apt-get install -y -qq debian-keyring debian-archive-keyring apt-transport-https >/dev/null
+    curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' \
+      | gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+    curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' \
+      > /etc/apt/sources.list.d/caddy-stable.list
+    apt-get update -qq && apt-get install -y -qq caddy >/dev/null
+  fi
+  mkdir -p /var/lib/caddy/.local/share/caddy
+  cat > /etc/caddy/Caddyfile <<CADDY
+# Serve the API over HTTPS on the raw IP. The shortlived profile is what
+# Let's Encrypt requires for IP identifiers.
+$PUBLIC_IP {
+	tls {
+		profile shortlived
+	}
+	encode gzip
+	reverse_proxy localhost:3000
+}
+CADDY
+  systemctl reload caddy 2>/dev/null || systemctl restart caddy
+  DOMAIN=""
+fi
+
 if [ -n "$DOMAIN" ]; then
   if ! command -v caddy >/dev/null; then
     say "Caddy install (automatic HTTPS)"
@@ -156,8 +204,13 @@ if [ -z "$ok" ]; then
 fi
 curl -fsS http://127.0.0.1:3000/api/health; printf '\n'
 
-PUBLIC="http://$(curl -fsS --max-time 5 https://api.ipify.org 2>/dev/null || echo YOUR-SERVER-IP)"
-[ -n "$DOMAIN" ] && PUBLIC="https://$DOMAIN"
+if [ -n "$DOMAIN" ]; then
+  PUBLIC="https://$DOMAIN"
+elif [ -n "$PUBLIC_IP" ]; then
+  PUBLIC="https://$PUBLIC_IP"   # IP certificate; Caddy renews it automatically
+else
+  PUBLIC="http://YOUR-SERVER-IP"  # could not reach the internet to learn the IP
+fi
 
 cat <<DONE
 

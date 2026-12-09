@@ -122,6 +122,37 @@ console.log("\n=== Backend operational basics ===");
   ok(/path traversal|startsWith\(APK_DIR\)/.test(srv), "static file serving is confined to its directory");
 }
 
+console.log("\n=== HTTPS is not optional ===");
+{
+  // The app sets usesCleartextTraffic="false", so an http:// origin cannot work
+  // at all. These assertions protect that invariant from a careless edit.
+  const manifest = read("app/src/main/AndroidManifest.xml");
+  ok(/usesCleartextTraffic="false"/.test(manifest), "cleartext traffic stays disabled");
+  ok(!/usesCleartextTraffic="true"/.test(manifest), "nothing re-enabled cleartext");
+
+  const origin = page.match(/const LIVE_ORIGIN = "([^"]+)"/)?.[1] || "";
+  ok(origin.startsWith("https://"), "the app origin is https");
+  ok(!/http:\/\//.test(origin), "no plain-http fallback exists");
+
+  // A domain is optional, but HTTPS is not - the deploy path must offer a way
+  // to get a certificate without owning one.
+  ok(/PUBLIC_IP=/.test(server) || /PUBLIC_IP=/.test(read("server/deploy.sh")), "deploy can discover the public IP");
+  ok(/shortlived/.test(read("server/deploy.sh")), "an IP-only host can still get a Let's Encrypt certificate");
+  ok(/DUCKDNS_NAME/.test(read("server/deploy.sh")), "a free subdomain option is wired in");
+
+  // Shipping the placeholder domain would ship a dead app.
+  ok(/placeholder/.test(gradle), "the build recognises the placeholder origin");
+  ok(/Release build blocked/.test(gradle), "a release build refuses the placeholder origin");
+}
+
+console.log("\n=== Server and app cannot drift ===");
+{
+  const match = page.match(/const LIVE_ORIGIN = "([^"]+)"/);
+  ok(!!match, "the page declares LIVE_ORIGIN");
+  ok(/pageOrigin != origin/.test(gradle), "a mismatch between page and build fails the build");
+  ok(/DOMAIN_OPTIONS/.test(read("app/build.gradle")), "the failure message points at the guide");
+}
+
 console.log("\n=== The server runs the app's own engine ===");
 {
   // A stale lib/engine.js means the phone and the server disagree about money.
