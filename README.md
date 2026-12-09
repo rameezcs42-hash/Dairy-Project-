@@ -197,6 +197,18 @@ State is lost if the activity is recreated while the picker is open (no
 `onSaveInstanceState` for the pending callback). Rare, and the user just picks
 the image again.
 
+## Server: where it lives and how you operate it
+
+`SERVER_GUIDE.md` explains, in beginner terms, that the app's **backend code is not
+in this repo** - the UI calls five endpoints (`pair/make`, `pair/redeem`, `state`,
+`change`, `offers`, `logout`) that live on someone else's host. Practice mode works
+fully offline; live booking needs a server.
+
+It also covers the three things needed (backend code, hosting, domain), the
+free-vs-VPS cost comparison, a step-by-step Render deploy, and - importantly - that
+day-to-day operation happens in the **in-app operator panel**, not on the server.
+Voice notes: `audio/voice-note-10..12`.
+
 ## Running a 100-user beta before Play Store
 
 `BETA_100_USERS.md` is the practical guide: role breakdown (needs ~15-20 drivers,
