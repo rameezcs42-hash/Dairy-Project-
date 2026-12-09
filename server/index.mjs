@@ -289,6 +289,17 @@ async function routes(req, res, url) {
     return json(res, 200, result);
   }
 
+  if (url.pathname.startsWith("/api/receipt/") && req.method === "GET") {
+    const actor = await actorFor(req);
+    const id = decodeURIComponent(url.pathname.slice("/api/receipt/".length));
+    return json(res, 200, await engine.receiptFor(store, actor, id));
+  }
+
+  if (url.pathname === "/api/earnings" && req.method === "GET") {
+    const actor = await actorFor(req);
+    return json(res, 200, await engine.earningsReport(store, actor));
+  }
+
   if (url.pathname === "/api/offers" && req.method === "GET") {
     const actor = await actorFor(req);
     const trip = url.searchParams.get("trip") || "";
