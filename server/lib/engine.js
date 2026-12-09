@@ -105,6 +105,8 @@ function cleanTrip(r,viewer) {
   if(own||assigned)Object.assign(result,{pickup:r.pickup,drop:r.drop,fare:r.fare,fee:r.fee,duration:r.duration,
     counterparty:own?r.driverContact:r.passengerContact});
   if(own&&r.status==="booked")result.pin=r.pin;
+  // A passenger who already rated this trip should see their stars, not a form.
+  if(own&&r.status==="completed")result.rating=r.rating||null;
   return result;
 }
 async function change(repo,actor,type,data,requestId,now=Date.now()) {
@@ -223,7 +225,8 @@ async function mutate(u,actor,type,d,now) {
     const w=(await u.get("wallet",aid))?.body||emptyWallet();
     requireThat(fee===0||w.balance-w.held>=fee,"Wallet mein platform fee ke liye balance kam hai.",409);
     const id=trip.id+"."+aid;
-    await u.put(item("offer",id,{driver:aid,name:profile.name,car:profile.car,plate:profile.plate,fare,duration},{p:trip.id,q:aid,t:now}));
+    await u.put(item("offer",id,{driver:aid,name:profile.name,car:profile.car,plate:profile.plate,fare,duration,
+      rating:profile.rating||0,ratingCount:profile.ratingCount||0},{p:trip.id,q:aid,t:now}));
     return {};
   }
   if(type==="select"){
@@ -253,6 +256,42 @@ async function mutate(u,actor,type,d,now) {
       await u.put(walletEntry(trip.driver,{...w,held:Math.max(0,w.held-trip.fee),slots},now));
     }
     await u.put(tripEntry({...trip,status:"cancelled",pin:null}));return {};
+  }
+  if(type==="rate"){
+    // Only the passenger rates, and only after the ride is done. The driver id
+    // comes from the trip, never from the request body: otherwise a passenger
+    // could rate any driver they had never travelled with.
+    requireThat(passenger,"Sirf musafir driver ko rating de sakta hai.",403);
+    requireThat(trip.status==="completed","Rating ride mukammal hone ke baad di jati hai.",409);
+    requireThat(trip.driver,"Is booking par koi driver nahin tha.",409);
+    // Reject 3.4 rather than rounding it: a star count is a whole number, and
+    // silently rounding would record a rating nobody chose.
+    const raw=Number(d.stars);
+    requireThat(Number.isSafeInteger(raw)&&raw>=1&&raw<=5,"1 se 5 star tak rating dein.");
+    const stars=raw;
+    const comment=typeof d.comment==="string"?d.comment.trim().slice(0,200):"";
+    const previous=(await u.get("rating",trip.id))?.body;
+    requireThat(!previous,"Is ride ki rating pehle di ja chuki hai.",409);
+    // The rating row also carries the trip, so the detail screen can show "you
+    // rated this" instead of the form again.
+    // One immutable rating per trip, plus a running total on the driver so the
+    // passenger list can show an average without reading every rating.
+    const driverProfile=(await u.get("profile",trip.driver))?.body;
+    requireThat(driverProfile,"Driver profile nahin mili.",404);
+    const total=(driverProfile.ratingCount||0), sum=(driverProfile.ratingSum||0);
+    await u.put(item("rating",trip.id,
+      {trip:trip.id,driver:trip.driver,passenger:contact(profile),stars,comment,from:trip.from,to:trip.to},
+      {p:trip.passenger,q:trip.driver,t:now}));
+    await u.put(profileEntry(trip.driver,{
+      ...driverProfile,
+      ratingCount:total+1,
+      ratingSum:sum+stars,
+      // Keep the raw average rounded to one decimal so rounding never drifts.
+      rating:Math.round(((sum+stars)/(total+1))*10)/10,
+    },now));
+    // Stamp the trip so a re-read shows the passenger what they gave.
+    await u.put(tripEntry({...trip,rating:{stars,comment}}));
+    return {stars};
   }
   requireThat(driver,"Yeh action assigned driver ka hai.",403);
   const w=value(await u.get("wallet",aid));
@@ -312,13 +351,27 @@ async function dashboard(repo,actor,now=Date.now(),route={}){
   state.stats=stats?.body||{revenue:0,completed:0};
   // Resolved payment plan: the UI never computes expiry itself.
   state.plan={mode:payModeOf(me),until:me.planUntil||0,left:planLeft(me,now),active:planActive(me,now),dayRate:settings.dayRate};
+  // Ratings a driver has received, newest first, for the trust card on their tab.
+  state.rating={average:me.rating||0,count:me.ratingCount||0};
+  if(driver){
+    const reviews=await repo.list("rating",{q:aid},30);
+    state.reviews=reviews.map(r=>({stars:r.body.stars,comment:r.body.comment,from:r.body.from,to:r.body.to,time:r.t}));
+  }
   return state;
 }
 async function offersFor(repo,actor,id){
   const trip=value(await repo.get("trip",id));
   requireThat(trip.passenger===actor.id,"Yeh aapki booking nahin hai.",403);
   const offers=await repo.list("offer",{p:id},100);
-  return offers.map(r=>r.body).sort((a,b)=>a.fare-b.fare);
+  // The rating on an offer is a snapshot from when it was sent. A driver rated
+  // after that would still look unrated, so read the live profile instead: the
+  // passenger judging this offer needs today's number, not a stale one.
+  const rows=[];
+  for(const r of offers){
+    const live=(await repo.get("profile",r.body.driver))?.body||{};
+    rows.push({...r.body,rating:live.rating||0,ratingCount:live.ratingCount||0});
+  }
+  return rows.sort((a,b)=>a.fare-b.fare);
 }
 
 export {

@@ -188,6 +188,29 @@ button.swap:active{background:var(--mint)}
 .error{background:var(--badbg);color:var(--bad);border:1px solid #f3d3cc;padding:11px 14px;
   border-radius:var(--r);margin:9px 0;font-size:.89rem;line-height:1.45}
 .loading{padding:28px;text-align:center;color:var(--muted);font-size:.9rem}
+/* Rating: a row of tappable stars. Filled stars keep the same gold so a
+   half-read average and a chosen score look consistent. */
+.stars{display:flex;gap:4px;align-items:center}
+.stars svg{width:26px;height:26px;stroke:#c9a227;fill:none;stroke-width:1.7}
+.stars.on svg{fill:#f2c14e;stroke:#c9a227}
+.stars.pick button{background:none;border:0;padding:3px;cursor:pointer;line-height:0;border-radius:8px;
+  transition:transform .12s ease}
+.stars.pick button:active{transform:scale(.88)}
+.stars.pick button svg{width:34px;height:34px;fill:#e8e2d0;stroke:#c9a227;stroke-width:1.5}
+.stars.pick button.on svg{fill:#f2c14e}
+.stars.pick button:focus-visible{outline:3px solid rgba(15,118,110,.35);outline-offset:1px}
+.rating-line{display:flex;align-items:center;gap:7px;font-size:.86rem;color:var(--muted);margin:3px 0 0}
+.rating-line b{color:var(--ink);font-size:.95rem}
+.rating-big{display:flex;align-items:center;gap:12px}
+.rating-big .num{font-size:2rem;font-weight:800;line-height:1;letter-spacing:-.03em}
+.stars.sm svg{width:16px;height:16px}
+.stars.sm{gap:2px}
+.rateBox{margin:2px 0 12px}
+.rateBox .stars.pick{margin-bottom:10px}
+.review{padding:11px 0;border-bottom:1px solid var(--line2)}
+.review:last-child{border-bottom:0}
+.review p{margin:4px 0 0;font-size:.9rem;color:var(--ink)}
+.review .meta{font-size:.78rem;color:var(--muted);margin-top:4px}
 .confirm{padding:14px;background:#fffaf0;border:1px solid #ecd9ae;border-radius:var(--r);
   margin-top:11px;box-shadow:var(--sh-sm)}
 .fees{font-size:.86rem;color:var(--muted);margin:4px 0 12px;line-height:1.45}
@@ -259,7 +282,7 @@ nav button:active{background:#eef8f2}
 <script>const LIVE_ORIGIN = "https://api.sawarisindh.pk";
 // The APK is served by the same host, so one link gives a rider everything.
 // Must match versionName in app/build.gradle and the filename the server serves.
-const APK_VERSION = "1.4";
+const APK_VERSION = "1.5";
 const APK_URL = LIVE_ORIGIN + "/Sawari-Sindh-" + APK_VERSION + ".apk";
 const CITIES = ["Karachi","Thatta","Makli","Hyderabad"];
 // The original pilot stored Makli under this spelling. Keep older bookings readable.
@@ -361,6 +384,8 @@ function cleanTrip(r,viewer) {
   if(own||assigned)Object.assign(result,{pickup:r.pickup,drop:r.drop,fare:r.fare,fee:r.fee,duration:r.duration,
     counterparty:own?r.driverContact:r.passengerContact});
   if(own&&r.status==="booked")result.pin=r.pin;
+  // A passenger who already rated this trip should see their stars, not a form.
+  if(own&&r.status==="completed")result.rating=r.rating||null;
   return result;
 }
 async function change(repo,actor,type,data,requestId,now=Date.now()) {
@@ -479,7 +504,8 @@ async function mutate(u,actor,type,d,now) {
     const w=(await u.get("wallet",aid))?.body||emptyWallet();
     requireThat(fee===0||w.balance-w.held>=fee,"Wallet mein platform fee ke liye balance kam hai.",409);
     const id=trip.id+"."+aid;
-    await u.put(item("offer",id,{driver:aid,name:profile.name,car:profile.car,plate:profile.plate,fare,duration},{p:trip.id,q:aid,t:now}));
+    await u.put(item("offer",id,{driver:aid,name:profile.name,car:profile.car,plate:profile.plate,fare,duration,
+      rating:profile.rating||0,ratingCount:profile.ratingCount||0},{p:trip.id,q:aid,t:now}));
     return {};
   }
   if(type==="select"){
@@ -509,6 +535,42 @@ async function mutate(u,actor,type,d,now) {
       await u.put(walletEntry(trip.driver,{...w,held:Math.max(0,w.held-trip.fee),slots},now));
     }
     await u.put(tripEntry({...trip,status:"cancelled",pin:null}));return {};
+  }
+  if(type==="rate"){
+    // Only the passenger rates, and only after the ride is done. The driver id
+    // comes from the trip, never from the request body: otherwise a passenger
+    // could rate any driver they had never travelled with.
+    requireThat(passenger,"Sirf musafir driver ko rating de sakta hai.",403);
+    requireThat(trip.status==="completed","Rating ride mukammal hone ke baad di jati hai.",409);
+    requireThat(trip.driver,"Is booking par koi driver nahin tha.",409);
+    // Reject 3.4 rather than rounding it: a star count is a whole number, and
+    // silently rounding would record a rating nobody chose.
+    const raw=Number(d.stars);
+    requireThat(Number.isSafeInteger(raw)&&raw>=1&&raw<=5,"1 se 5 star tak rating dein.");
+    const stars=raw;
+    const comment=typeof d.comment==="string"?d.comment.trim().slice(0,200):"";
+    const previous=(await u.get("rating",trip.id))?.body;
+    requireThat(!previous,"Is ride ki rating pehle di ja chuki hai.",409);
+    // The rating row also carries the trip, so the detail screen can show "you
+    // rated this" instead of the form again.
+    // One immutable rating per trip, plus a running total on the driver so the
+    // passenger list can show an average without reading every rating.
+    const driverProfile=(await u.get("profile",trip.driver))?.body;
+    requireThat(driverProfile,"Driver profile nahin mili.",404);
+    const total=(driverProfile.ratingCount||0), sum=(driverProfile.ratingSum||0);
+    await u.put(item("rating",trip.id,
+      {trip:trip.id,driver:trip.driver,passenger:contact(profile),stars,comment,from:trip.from,to:trip.to},
+      {p:trip.passenger,q:trip.driver,t:now}));
+    await u.put(profileEntry(trip.driver,{
+      ...driverProfile,
+      ratingCount:total+1,
+      ratingSum:sum+stars,
+      // Keep the raw average rounded to one decimal so rounding never drifts.
+      rating:Math.round(((sum+stars)/(total+1))*10)/10,
+    },now));
+    // Stamp the trip so a re-read shows the passenger what they gave.
+    await u.put(tripEntry({...trip,rating:{stars,comment}}));
+    return {stars};
   }
   requireThat(driver,"Yeh action assigned driver ka hai.",403);
   const w=value(await u.get("wallet",aid));
@@ -568,13 +630,27 @@ async function dashboard(repo,actor,now=Date.now(),route={}){
   state.stats=stats?.body||{revenue:0,completed:0};
   // Resolved payment plan: the UI never computes expiry itself.
   state.plan={mode:payModeOf(me),until:me.planUntil||0,left:planLeft(me,now),active:planActive(me,now),dayRate:settings.dayRate};
+  // Ratings a driver has received, newest first, for the trust card on their tab.
+  state.rating={average:me.rating||0,count:me.ratingCount||0};
+  if(driver){
+    const reviews=await repo.list("rating",{q:aid},30);
+    state.reviews=reviews.map(r=>({stars:r.body.stars,comment:r.body.comment,from:r.body.from,to:r.body.to,time:r.t}));
+  }
   return state;
 }
 async function offersFor(repo,actor,id){
   const trip=value(await repo.get("trip",id));
   requireThat(trip.passenger===actor.id,"Yeh aapki booking nahin hai.",403);
   const offers=await repo.list("offer",{p:id},100);
-  return offers.map(r=>r.body).sort((a,b)=>a.fare-b.fare);
+  // The rating on an offer is a snapshot from when it was sent. A driver rated
+  // after that would still look unrated, so read the live profile instead: the
+  // passenger judging this offer needs today's number, not a stale one.
+  const rows=[];
+  for(const r of offers){
+    const live=(await repo.get("profile",r.body.driver))?.body||{};
+    rows.push({...r.body,rating:live.rating||0,ratingCount:live.ratingCount||0});
+  }
+  return rows.sort((a,b)=>a.fare-b.fare);
 }
 
 // IndexedDB can be unavailable on file:// pages (origin "null") in some
@@ -693,6 +769,23 @@ const iconPaths={
  shield:'<path d="M12 3 5 5.9v5.4c0 4.3 2.9 7.9 7 9.7 4.1-1.8 7-5.4 7-9.7V5.9z"/><path d="m8.9 11.8 2.2 2.2 4-4.1"/>'
 };
 function ico(name){return '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">'+(iconPaths[name]||"")+'</svg>';}
+// A filled run of n stars, then the remainder outlined. Used for averages.
+function stars(n,cls=""){
+  const full=Math.round(Number(n)||0);
+  return '<span class="stars '+cls+(full?" on":"")+'" aria-label="'+full+' out of 5">'+
+    Array.from({length:5},(_,i)=>'<svg viewBox="0 0 24 24" '+(i<full?'class="on"':'')+' aria-hidden="true">'+iconPaths.star+'</svg>').join("")+
+  '</span>';
+}
+// Tappable 1-5 row. Kept as buttons so a keyboard can reach it too.
+function starPicker(current=0){
+  return '<div class="stars pick" role="group" aria-label="Rating chunein">'+
+    [1,2,3,4,5].map(n=>'<button type="button" data-star="'+n+'" class="'+(n<=current?"on":"")+'" aria-label="'+n+' star">'+
+      '<svg viewBox="0 0 24 24" aria-hidden="true">'+iconPaths.star+'</svg></button>').join("")+'</div>';
+}
+function ratingLine(avg,count){
+  if(!count)return '<p class="rating-line">Abhi koi rating nahin</p>';
+  return '<p class="rating-line">'+stars(avg,"sm")+'<b>'+Number(avg).toFixed(1)+'</b> · '+count+' rating'+(count===1?"":"s")+'</p>';
+}
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);}
 const rs=n=>"Rs "+(Number(n||0)/100).toLocaleString("en-PK",{maximumFractionDigits:2});
 const rate=r=>(r/100).toLocaleString("en-PK",{maximumFractionDigits:2})+"%";
@@ -823,9 +916,22 @@ function driver(){
     (s==="pending"?'<div class="card"><h3>'+esc(state.me.car)+'</h3><p>'+esc(state.me.plate)+'</p></div>':'<section class="sheet"><h2>Gaari register karein</h2><p class="sub">Operator aapki gaari aur licence check karne ke baad requests kholta hai.</p>'+form("driverApply",field("Gaari ka model","car",{hint:"Toyota Corolla 2021",max:55})+field("Number plate","plate",{hint:"ABC-123",max:20}),"Approval ke liye bhejein")+'</section>');
   const rows=state.open.filter(r=>(!fixRoute[0]||r.from===fixRoute[0])&&(!fixRoute[1]||r.to===fixRoute[1]));
   const lapsed=state.plan&&state.plan.mode==="day"&&!state.plan.active;
+  const rt=state.rating||{average:0,count:0};
+  const reviews=state.reviews||[];
   return head("Driver requests","Apne route ki request kholein aur kiraya offer karein.")+
     '<div class="metric-grid"><div class="metric"><small>Khuli requests</small><strong>'+rows.length+'</strong></div>'+
-    '<div class="metric"><small>Available wallet</small><strong>'+rs(state.wallet.balance-state.wallet.held)+'</strong></div></div>'+
+    '<div class="metric"><small>Available wallet</small><strong>'+rs(state.wallet.balance-state.wallet.held)+'</strong></div>'+
+    '<div class="metric"><small>Aapki rating</small><strong>'+(rt.count?Number(rt.average).toFixed(1):"—")+'</strong></div></div>'+
+    // Trust card: the same numbers the passenger sees when comparing offers.
+    '<section class="card"><div class="rating-big">'+
+      (rt.count?'<span class="num">'+Number(rt.average).toFixed(1)+'</span>'+stars(rt.average):'<span class="num">—</span>'+stars(0))+
+      '<div><b>'+(rt.count?rt.count+' rating'+(rt.count===1?"":"s"):"Abhi koi rating nahin")+'</b>'+
+      '<p class="info" style="margin:0">Musafir aapki rating offers mein dekhte hain.</p></div>'+
+    '</div>'+
+    (reviews.length?'<div style="margin-top:12px">'+reviews.slice(0,3).map(v=>
+      '<div class="review">'+stars(v.stars,"sm")+(v.comment?'<p>'+esc(v.comment)+'</p>':'')+
+      '<div class="meta">'+esc(v.from||"")+' → '+esc(v.to||"")+' · '+esc(time(v.time))+'</div></div>').join("")+'</div>':'')+
+    '</section>'+
     (lapsed?'<div class="error">Per-day plan khatam ho gaya hai. Naya plan khareedein ya commission mode chunein, warna offer nahin bhej sakenge.</div><div class="actions">'+go("wallet","Naya plan lein","primary")+action("payMode","Commission","secondary",'data-mode="commission"')+'</div>':"")+
     '<div class="note spread"><span>Available wallet <b>'+rs(state.wallet.balance-state.wallet.held)+'</b></span>'+go("wallet","Wallet","quiet")+'</div>'+
     '<div class="fields"><label>Kahan se'+citySelect("filterFrom",fixRoute[0],true)+'</label><label>Kahan tak'+citySelect("filterTo",fixRoute[1],true)+'</label></div>'+
@@ -848,7 +954,20 @@ function detail(){
   if(driverView&&phase==="open")out+='<section class="sheet"><h2>Apna kiraya bhejein</h2>'+form("offer",field("Poori gaari ka offer (Rs)","fare",{val:(r.myQuote||r.offer)/100,numeric:true,max:9})+field("Gaari kitni dair masroof hogi? (minutes)","duration",{val:180,numeric:true,max:4})+'<p id="quoteFee" class="fees">Is offer ki fee '+rs(moneyFee(r.myQuote||r.offer,r.rate))+'</p>',r.myQuote?"Offer update karein":"Offer bhejein")+'</section>';
   if(mine&&phase==="open"){
     out+='<section><div class="spread"><h2>Driver offers</h2>'+action("refresh","Refresh","quiet")+'</div>'+
-      (offerList.length?offerList.map(x=>'<div class="card"><div class="spread"><h3>'+esc(x.name)+'</h3><b>'+rs(x.fare)+'</b></div><p>'+esc(x.car)+' · '+esc(x.plate)+' · '+esc(x.duration||180)+' min ka andaza</p><div class="actions">'+action("choose","Yeh driver chunein","primary",'data-id="'+esc(x.driver)+'"')+'</div></div>').join(""):empty("Drivers ke offers yahan aayenge. Screen khuli ho to yeh khud update hoti hai."))+'</section>';
+      (offerList.length?offerList.map(x=>'<div class="card"><div class="spread"><h3>'+esc(x.name)+'</h3><b>'+rs(x.fare)+'</b></div><p>'+esc(x.car)+' · '+esc(x.plate)+' · '+esc(x.duration||180)+' min ka andaza</p>'+ratingLine(x.rating,x.ratingCount)+'<div class="actions">'+action("choose","Yeh driver chunein","primary",'data-id="'+esc(x.driver)+'"')+'</div></div>').join(""):empty("Drivers ke offers yahan aayenge. Screen khuli ho to yeh khud update hoti hai."))+'</section>';
+  }
+  // Rating form: only the trip's own passenger, only once the ride is done.
+  // r.rating is stamped by the engine, so a rated trip shows the stars instead.
+  if(mine&&phase==="completed"&&!driverView){
+    out+= r.rating
+      ? '<section class="sheet"><h2>Aap ki rating</h2><div class="rateBox">'+stars(r.rating.stars)+
+        '<p class="info" style="margin:6px 0 0">Aap ne driver ko '+r.rating.stars+' star diye.</p>'+
+        (r.rating.comment?'<p class="review"><p>'+esc(r.rating.comment)+'</p></p>':'')+'</div></section>'
+      : '<section class="sheet"><h2>Driver ko rate karein</h2><p class="sub">Ride mukammal ho gayi. Aapka feedback doosre musafiron ko sahi driver chunne mein madad karta hai.</p>'+
+        form("rate",'<div class="rateBox" id="rateBox">'+starPicker(0)+
+          '<input type="hidden" name="stars" value="0">'+
+          field("Tabsira (optional, 200 harf tak)","comment",{max:200,opt:true,hint:"Gaari saaf thi, waqt par pohnche..."})+
+          '</div>',"Rating bhejein")+'</section>';
   }
   if(r.counterparty)out+=contactBlock(r.counterparty);
   if(assigned&&phase==="booked")out+='<section class="sheet"><h2>Pickup par ride shuru karein</h2>'+form("start",field("Passenger ka 4 digit PIN","pin",{hint:"0000",max:4}),"Ride shuru karein")+'</section>';
@@ -970,6 +1089,13 @@ document.addEventListener("submit",e=>{
  if(name==="login"){
   const result=await api("auth/login",{phone:d.phone,pin:d.pin});
   localStorage.setItem(tokenKey,result.token);await reload();flash("Sign in ho gaya.");return;}
+ if(name==="rate"){
+  // The picker starts at 0, so an untouched form must be refused rather than
+  // silently sent as a 0-star rating the server would reject anyway.
+  if(!(Number(d.stars)>=1))throw Error("Pehle star chunein.");
+  d.trip=detailId;
+  await runChange("rate",{trip:detailId,stars:Number(d.stars),comment:d.comment||""},"Shukriya! Aapki rating save ho gayi.",()=>{});
+  return;}
  if(name==="book"){d.mode=draftMode;if(d.mode==="later"){d.when=new Date(d.when+"+05:00").getTime();if(!Number.isFinite(d.when))throw Error("Tareekh aur waqt select karein.");}
   await runChange("book",d,"Request drivers ko bhej di gayi.",r=>{detailId=r.id;screen="detail";keepPage();});return;}
  if(name==="settings"){d.qr=state.settings.qr||"";d.dayRate=d.dayRate||(state.settings.dayRate/100);}
@@ -982,6 +1108,15 @@ document.addEventListener("submit",e=>{
 document.addEventListener("click",e=>{
  const b=e.target.closest("button");if(!b)return;
  if(b.dataset.go){if(state?.me)navigate(b.dataset.go);return;}
+ if(b.dataset.star){
+  // Fill every star up to the tapped one, and remember the choice on the form.
+  const n=Number(b.dataset.star), row=b.parentElement;
+  row.querySelectorAll("button").forEach(x=>x.classList.toggle("on",Number(x.dataset.star)<=n));
+  const hidden=row.parentElement.querySelector('input[name="stars"]');
+  if(hidden)hidden.value=String(n);
+  row.dataset.picked=String(n);
+  return;
+ }
  if(b.dataset.auth){authMode=b.dataset.auth==="register"?"register":"login";render();return;}
  if(b.dataset.mode){draftMode=b.dataset.mode;document.getElementById("whenBox").hidden=draftMode==="now";main.querySelectorAll("[data-mode]").forEach(x=>x.classList.toggle("on",x.dataset.mode===draftMode));return;}
  const act=b.dataset.action;if(!act)return;
@@ -1007,6 +1142,17 @@ document.addEventListener("click",e=>{
   if(act==="swap"){const f=b.closest("form");[f.elements.from.value,f.elements.to.value]=[f.elements.to.value,f.elements.from.value];return;}
   if(act==="detail"||act==="marketDetail"){detailId=b.dataset.id;screen="detail";keepPage();confirmAction=null;await reload();window.scrollTo(0,0);return;}
   if(act==="review"){await runChange(b.dataset.kind,{id:b.dataset.id,yes:b.dataset.yes==="1"},"Faisla save ho gaya.");return;}
+  // Star picker: fill up to the tapped star and store the value the form sends.
+  const starBtn=b.closest("[data-star]");
+  if(starBtn&&!busy){
+    const want=Number(starBtn.dataset.star), box=starBtn.closest(".stars.pick");
+    if(box){
+      box.querySelectorAll("[data-star]").forEach(x=>x.classList.toggle("on",Number(x.dataset.star)<=want));
+      const hidden=box.parentElement.querySelector('input[name="stars"]');
+      if(hidden)hidden.value=String(want);
+    }
+    return;
+  }
   if(act==="choose"){const o=offerList.find(x=>x.driver===b.dataset.id);confirmAction={type:"select",input:{trip:detailId,driver:o.driver},text:o.name+" ke saath "+rs(o.fare)+" mein booking confirm karein?"};render();}
   if(act==="askCancel"){confirmAction={type:"cancel",input:{trip:detailId},text:"Is booking ko cancel karein? Reserve fee release ho jayegi."};render();}
   if(act==="askFinish"){confirmAction={type:"finish",input:{trip:detailId},text:"Cash mil gaya aur ride mukammal hai? Platform fee wallet se kategi."};render();}

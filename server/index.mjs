@@ -240,6 +240,8 @@ async function preAuthorise(actor, type, input) {
   }
   // Everything else driver-side needs an approved driver. start/finish are
   // checked by the engine against the trip's assigned driver.
+  // `rate` is a passenger action, so it is not in this list - the engine checks
+  // that the rater owns the trip.
   const needsApproval = ["topup", "payMode", "offer", "start", "finish"];
   if (needsApproval.includes(type) && state !== "approved") {
     throw new AuthError("Driver approval zaroori hai.", 403);

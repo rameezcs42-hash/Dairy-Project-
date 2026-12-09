@@ -43,7 +43,7 @@ Java 17, Android SDK 36, Gradle 8.11.1, AGP 8.9.1. Release signing ke liye
 `keystore.properties` chahiye — dekhein `COMMERCIAL_RELEASE_STEPS.md` B2.
 
 ```bash
-npm test                 # 336 assertions, 10 suites
+npm test                 # 461 assertions, 15 suites
 npm run sync-engine      # start.html ka engine server/lib/engine.js mein laayein
 npm run api              # backend chala kar http://localhost:3000 kholein
 npm run preview          # preview/ mein screen HTML banayein
@@ -76,6 +76,14 @@ npm test             # all three suites
 - `tests/webview_sim.mjs` - boots the page with `file://` origin, IndexedDB
   denied and `pushState` throwing; verifies practice mode still opens.
   On the pre-fix file this test fails.
+- `tests/rating.mjs` - 31 assertions on driver ratings: passenger-only, completed
+  rides only, whole stars 1-5, one rating per trip, the running average, and the
+  trust signal on offers. Money and ride status are untouched by a rating.
+- `tests/rating_ui.mjs` - 25 assertions driving the real `start.html` in jsdom:
+  the star picker fills in on tap, the form disappears once rated, and the
+  driver's average shows on the offers list and the driver tab.
+- `tests/rating_live.mjs` - 22 assertions over HTTP: a full ride through the
+  public API, then the rating rules enforced by the running server.
 - `tests/e2e.mjs` - 11 assertions: book -> switch to driver -> quote ->
   switch to passenger -> accept -> PIN issued, all under the same constraints.
 
@@ -335,7 +343,7 @@ Voice notes: `audio/voice-note-13..15`.
 |---|---|
 | `app/` | the Android app; the whole UI and engine live in `app/src/main/assets/start.html` |
 | `server/` | backend, landing page, privacy policy, deploy script |
-| `tests/` | 336 assertions across 10 suites, `npm test` |
+| `tests/` | 461 assertions across 15 suites, `npm test` |
 | `audio/` | Roman Urdu voice notes for every step |
 | `preview/` | generated screen previews, git-ignored |
 
