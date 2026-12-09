@@ -1,7 +1,7 @@
 // End-to-end tests for the backend, against a real HTTP server and a real
 // SQLite file. Nothing is mocked: these are the calls the APK makes.
 import { spawn } from "node:child_process";
-import { rmSync, mkdirSync } from "node:fs";
+import { rmSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -268,7 +268,11 @@ console.log("\n=== Static files ===");
   const page = await fetch(base + "/");
   const html = await page.text();
   ok(page.ok && /Sawari Sindh/.test(html), "landing page is served at the root");
-  ok(/Sawari-Sindh-1\.7\.apk/.test(html), "the landing page links to the current APK");
+  // Read the version instead of pinning it: a hard-coded "1.7" turned a
+  // routine version bump into a red test.
+  const gradle = readFileSync(new URL("../app/build.gradle", import.meta.url), "utf8");
+  const ver = gradle.match(/versionName '([^']+)'/)[1];
+  ok(html.includes(`Sawari-Sindh-${ver}.apk`), `the landing page links to the current APK (${ver})`);
 
   const privacy = await fetch(base + "/privacy.html");
   ok(privacy.ok && /Privacy Policy/.test(await privacy.text()), "privacy policy is served");
