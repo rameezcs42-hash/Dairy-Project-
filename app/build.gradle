@@ -20,8 +20,8 @@ android {
         applicationId 'pk.raahi.sindh.rides'
         minSdk 26
         targetSdk 36
-        versionCode 8
-        versionName '1.7'
+        versionCode 9
+        versionName '1.8'
 
         // Backend the app talks to. Override per build:
         //   ./gradlew assembleRelease -PapiOrigin=https://staging.example.pk

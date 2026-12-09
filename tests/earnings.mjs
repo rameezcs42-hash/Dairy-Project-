@@ -46,7 +46,7 @@ async function fresh() {
   store = new SqliteStore(join(dir, "e" + (++dbCount) + ".db"));
   await store.commit([], [
     engine.profileEntry("p1", { name: "Sana", phone: "03001111111", driverState: "none", payMode: "commission", planUntil: 0 }, NOON_PKT),
-    engine.profileEntry("d1", { name: "Ali", phone: "03002222222", driverState: "approved", car: "Corolla", plate: "ABC-1", payMode: "commission", planUntil: 0 }, NOON_PKT),
+    engine.profileEntry("d1", { name: "Ali", phone: "03002222222", driverState: "approved", car: "Corolla", plate: "ABC-1", licence: { no: "LHR-99-0001", expiry: 4102444800000 }, payMode: "commission", planUntil: 0 }, NOON_PKT),
     engine.walletEntry("d1", { ...engine.emptyWallet(), balance: 90000000 }, NOON_PKT),
     engine.item("config", engine.SLOT, { rate: 800, payment: "", dayRate: 50000, qr: "" }, { t: NOON_PKT }),
   ]);
@@ -208,7 +208,7 @@ await fresh();
 {
   // A second driver finishes a ride. Driver d1 must not see it.
   await store.commit([], [
-    engine.profileEntry("d2", { name: "Bilal", phone: "03003333333", driverState: "approved", car: "Mehran", plate: "XYZ-2", payMode: "commission", planUntil: 0 }, NOON_PKT),
+    engine.profileEntry("d2", { name: "Bilal", phone: "03003333333", driverState: "approved", car: "Mehran", plate: "XYZ-2", licence: { no: "LHR-99-0001", expiry: 4102444800000 }, payMode: "commission", planUntil: 0 }, NOON_PKT),
     engine.walletEntry("d2", { ...engine.emptyWallet(), balance: 90000000 }, NOON_PKT),
   ]);
   ok(true, "a second driver is on the platform");

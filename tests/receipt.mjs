@@ -29,7 +29,7 @@ async function fresh() {
   store = new SqliteStore(join(dir, "r" + (++dbCount) + ".db"));
   await store.commit([], [
     engine.profileEntry("p1", { name: "Sana Ahmed", phone: "03001111111", driverState: "none", payMode: "commission", planUntil: 0 }, NOW),
-    engine.profileEntry("d1", { name: "Ali Raza", phone: "03002222222", driverState: "approved", car: "Corolla", plate: "ABC-123", payMode: "commission", planUntil: 0 }, NOW),
+    engine.profileEntry("d1", { name: "Ali Raza", phone: "03002222222", driverState: "approved", car: "Corolla", plate: "ABC-123", licence: { no: "LHR-99-0001", expiry: 4102444800000 }, payMode: "commission", planUntil: 0 }, NOW),
     engine.walletEntry("d1", { ...engine.emptyWallet(), balance: 90000000 }, NOW),
     engine.item("config", engine.SLOT, { rate: 800, payment: "", dayRate: 50000, qr: "" }, { t: NOW }),
   ]);

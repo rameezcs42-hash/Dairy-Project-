@@ -115,7 +115,7 @@ console.log("\n=== The full booking flow through the engine ===");
   // Two accounts, one approved driver, one booking
   await store.commit([], [
     engine.profileEntry("u2", { name: "Passenger", phone: "03001111111", driverState: "none", payMode: "commission", planUntil: 0 }, now),
-    engine.profileEntry("u3", { name: "Driver", phone: "03002222222", driverState: "approved", car: "Corolla", plate: "ABC-1", payMode: "commission", planUntil: 0 }, now),
+    engine.profileEntry("u3", { name: "Driver", phone: "03002222222", driverState: "approved", car: "Corolla", plate: "ABC-1", licence: { no: "LHR-99-0001", expiry: 4102444800000 }, payMode: "commission", planUntil: 0 }, now),
     engine.walletEntry("u3", { ...engine.emptyWallet(), balance: 100000 }, now),
     engine.item("config", engine.SLOT, { rate: 800, payment: "", dayRate: 50000, qr: "" }),
   ]);
@@ -182,8 +182,8 @@ console.log("\n=== Two devices at the same moment ===");
   const now = Date.now();
   await store.commit([], [
     engine.profileEntry("c1", { name: "Passenger", phone: "03003333333", driverState: "none", payMode: "commission", planUntil: 0 }, now),
-    engine.profileEntry("d1", { name: "Driver One", phone: "03004444444", driverState: "approved", car: "A", plate: "A-1", payMode: "commission", planUntil: 0 }, now),
-    engine.profileEntry("d2", { name: "Driver Two", phone: "03005555555", driverState: "approved", car: "B", plate: "B-1", payMode: "commission", planUntil: 0 }, now),
+    engine.profileEntry("d1", { name: "Driver One", phone: "03004444444", driverState: "approved", car: "A", plate: "A-1", licence: { no: "LHR-99-0001", expiry: 4102444800000 }, payMode: "commission", planUntil: 0 }, now),
+    engine.profileEntry("d2", { name: "Driver Two", phone: "03005555555", driverState: "approved", car: "B", plate: "B-1", licence: { no: "LHR-99-0001", expiry: 4102444800000 }, payMode: "commission", planUntil: 0 }, now),
     engine.walletEntry("d1", { ...engine.emptyWallet(), balance: 500000 }, now),
     engine.walletEntry("d2", { ...engine.emptyWallet(), balance: 500000 }, now),
   ]);

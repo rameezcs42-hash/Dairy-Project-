@@ -79,7 +79,13 @@ async function transaction(repo, action) {
 }
 function value(row, message="Record nahin mila.") {requireThat(row,message,404);return row.body;}
 function walletEntry(id,w,t) {return item("wallet",id,w,{p:id,t});}
-function profileEntry(id,u,t) {return item("profile",id,u,{s:u.driverState,t});}
+function profileEntry(id,u,t) {
+  // The `s` column is what the admin lists query by. A suspended account is still
+  // verified on paper, so it gets its own slot: the documents are fine, the
+  // account is on hold.
+  const slot=isSuspended(u)?"suspended":driverStateOf(u);
+  return item("profile",id,u,{s:slot,t});
+}
 function tripEntry(r) {return item("trip",r.id,tripCities(r),{p:r.passenger,q:r.driver||"",s:r.status,t:r.when});}
 function emptyWallet(){return {balance:0,held:0,slots:{},active:""};}
 function payModeOf(p){return p&&p.payMode==="day"?"day":"commission";}
@@ -94,7 +100,75 @@ function feeFor(p,fare,rate,now){
   }
   return moneyFee(fare,rate);
 }
-function checkDriver(u) {requireThat(u.driverState==="approved","Driver approval zaroori hai.",403);}
+// Driver onboarding has four states, and they are deliberately not the same
+// thing as "this person is allowed to take bookings right now".
+//
+//   unregistered   - no application yet
+//   docs_pending   - documents submitted, waiting for the operator
+//   verified       - approved and eligible
+//   docs_rejected  - documents refused, re-upload required
+//
+// Suspension is a SEPARATE flag (accountStatus), because a suspended driver is
+// still a verified driver: the documents are fine, the account is on hold.
+const DRIVER_STATES=["unregistered","docs_pending","verified","docs_rejected"];
+function driverStateOf(u){
+  const s=u&&u.driverState;
+  if(s==="verified"||s==="approved")return "verified";       // old rows keep working
+  if(s==="docs_pending"||s==="pending")return "docs_pending";
+  if(s==="docs_rejected"||s==="rejected")return "docs_rejected";
+  return "unregistered";
+}
+function isSuspended(u){return !!u&&u.accountStatus==="suspended";}
+// Verified AND not suspended. This is the only thing that opens the door: being
+// registered, or even having a verified phone number, never does.
+function dateOnly(ms){
+  if(!ms)return "—";
+  return new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Karachi",day:"2-digit",month:"short",year:"numeric"}).format(new Date(ms));
+}
+function digitsOnly(raw,len,message){
+  const v=String(raw??"").replace(/\D/g,"");
+  requireThat(v.length===len,message,422);
+  return v;
+}
+// A licence expiry is a calendar date. Stored as the very end of that day in
+// Karachi time, so a licence that says "31-12-2026" works through the whole day.
+function readExpiry(raw,now=Date.now()){
+  requireThat(raw,"Driving licence ki expiry date likhein.",422);
+  const text=String(raw).trim();
+  let t=Number(text);
+  if(!Number.isFinite(t)||t<=0){
+    const m=/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/.exec(text);
+    requireThat(m,"Expiry date DD-MM-YYYY likhein.",422);
+    t=Date.UTC(Number(m[3]),Number(m[2])-1,Number(m[1]),23,59,59,999)-5*HOUR;
+  }
+  requireThat(t>now,"Licence ki expiry date guzar chuki hai. Naya licence upload karein.",422);
+  return t;
+}
+// One document image, fetched only when the operator opens it. Four photos per
+// driver in the list would make the review page unusable on a phone.
+async function driverDoc(repo,actor,id,kind){
+  requireThat(actor&&actor.admin,"Sirf operator yeh kaam kar sakta hai.",403);
+  requireThat(["cnicFront","cnicBack","licenceFront","vehicleDoc"].includes(kind),"Document qism ghalat hai.",422);
+  const usr=value(await repo.get("profile",String(id||"")),"Driver nahin mila.");
+  const doc=usr.docs&&usr.docs[kind];
+  requireThat(doc&&doc.data,"Yeh document upload nahin hua.",404);
+  return {kind,name:doc.name||kind,at:doc.at||0,data:doc.data};
+}
+function checkDriver(u){
+  requireThat(u,"Pehle apna profile banayein.",403);
+  requireThat(driverStateOf(u)==="verified","Driver verification zaroori hai. Documents operator se manzoor karwayein.",403);
+  requireThat(!isSuspended(u),"Aap ka account suspend hai. Operator se rabta karein.",403);
+}
+// The licence has to be valid on the day of the ride, not just when it was
+// approved: a driver whose licence lapsed must not take new bookings.
+function licenceValid(licence,now){
+  if(!licence||!licence.expiry)return false;
+  return Number(licence.expiry)>now;
+}
+function requireLicence(u,now){
+  requireThat(u&&u.licence&&u.licence.expiry,"Driving licence ki expiry date darj nahin hai.",403);
+  requireThat(licenceValid(u.licence,now),"Driving licence ki muddat khatam ho chuki hai. Naya licence upload karein.",403);
+}
 function checkAdmin(actor){requireThat(actor.admin,"Sirf operator yeh kaam kar sakta hai.",403);}
 function openNow(trip,now){return trip.status==="open" && trip.expires>now;}
 function requireOpen(trip,now){requireThat(openNow(trip,now),"Yeh request ab available nahin hai.",409);}
@@ -237,18 +311,89 @@ async function mutate(u,actor,type,d,now) {
     const updated={...base,name,phone};
     await u.put(profileEntry(aid,updated,now));return {};
   }
-  requireThat(profile,"Pehle apna profile banayein.",403);
+  // The operator account is granted by phone number, not by signing up, so it
+  // may legitimately have no profile row. Every other action still needs one.
+  requireThat(profile||actor.admin,"Pehle apna profile banayein.",403);
   const settings=settingsOf((await u.get("config",SLOT))?.body);
   if(type==="driverApply"){
-    requireThat(["none","rejected"].includes(profile.driverState),"Driver application pehle se maujood hai.",409);
+    // Registering is not applying. This only records the vehicle and the
+    // licence; it never grants eligibility, and it must never be able to skip
+    // the document review.
+    const st=driverStateOf(profile);
+    requireThat(st!=="verified","Aap pehle se verified hain.",409);
     const car=label(d.car,2,55,"Gaari ka model"),plate=label(d.plate,3,20,"Number plate").toUpperCase();
-    await u.put(profileEntry(aid,{...profile,car,plate,driverState:"pending"},now));return {};
+    const cnic=digitsOnly(d.cnic,13,"CNIC 13 hindaon ka hona chahiye.");
+    const licenceNo=label(d.licenceNo,4,24,"Licence number");
+    const expiry=readExpiry(d.licenceExpiry,now);
+    await u.put(profileEntry(aid,{...profile,car,plate,cnic,licenceNo,
+      licence:{no:licenceNo,expiry},driverState:st==="docs_pending"?"docs_pending":"unregistered"},now));
+    return {driverState:st==="docs_pending"?"docs_pending":"unregistered"};
+  }
+  if(type==="driverDocuments"){
+    // One change carries the three pictures. Each is validated the same way the
+    // QR image is, so a driver cannot store junk that the operator then has to
+    // guess at.
+    const st=driverStateOf(profile);
+    requireThat(st!=="verified","Verified account ke documents dobara submit nahin hote. Support se rabta karein.",409);
+    const docs={...profile.docs};
+    const kinds=[["cnicFront","CNIC ka aage ka hissa"],["cnicBack","CNIC ka peeche ka hissa"],
+      ["licenceFront","Licence ki tasveer"],["vehicleDoc","Gaari ki registration"]];
+    let added=0;
+    for(const [key,name] of kinds){
+      if(d[key]===undefined)continue;
+      docs[key]={data:normaliseQr(d[key]),name,at:now};
+      added++;
+    }
+    requireThat(added>0,"Kam az kam ek document bhejein.",422);
+    const submitted=Object.keys(docs).length;
+    // The state only moves to docs_pending when all four are actually present;
+    // a partial upload stays unregistered so the driver keeps seeing what is
+    // missing instead of waiting for a review that cannot happen.
+    const complete=kinds.every(([key])=>docs[key]&&docs[key].data);
+    await u.put(profileEntry(aid,{...profile,docs,driverState:complete?"docs_pending":st,submittedDocs:submitted},now));
+    return {submitted,complete,driverState:complete?"docs_pending":st};
+  }
+  if(type==="licenceRenew"){
+    requireThat(driverStateOf(profile)==="verified","Pehle driver verification mukammal karein.",403);
+    requireThat(!isSuspended(profile),"Account suspend hai. Operator se rabta karein.",403);
+    const licenceNo=label(d.licenceNo,4,24,"Licence number");
+    const expiry=readExpiry(d.licenceExpiry,now);
+    const docs={...profile.docs};
+    if(d.licenceFront!==undefined)docs.licenceFront={data:normaliseQr(d.licenceFront),name:"Driving licence",at:now};
+    // The account stays verified: only the date and the picture change.
+    await u.put(profileEntry(aid,{...profile,licenceNo,licence:{no:licenceNo,expiry},docs,
+      licenceRenewedAt:now},now));
+    return {expiry};
   }
   if(type==="driverReview"){
     checkAdmin(actor);requireThat(d.yes===true||d.yes===false,"Faisla select karein.");
     const usr=value(await u.get("profile",d.id));
-    requireThat(usr.driverState==="pending","Yeh application review ho chuki hai.",409);
-    await u.put(profileEntry(d.id,{...usr,driverState:d.yes?"approved":"rejected"},now));return {};
+    requireThat(driverStateOf(usr)==="docs_pending","Yeh application review ke liye tayyar nahin.",409);
+    if(d.yes){
+      // Approval needs a usable licence. Approving an expired one would let the
+      // driver straight through a gate that exists to stop exactly that.
+      requireLicence(usr,now);
+      await u.put(profileEntry(d.id,{...usr,driverState:"verified",verifiedAt:now,
+        reviewNote:String(d.note??"").slice(0,200)},now));
+    }else{
+      // Rejection must say why, or the driver cannot fix it.
+      const note=label(d.note,3,200,"Wajah likhein taake driver theek kar sake.");
+      await u.put(profileEntry(d.id,{...usr,driverState:"docs_rejected",reviewNote:note,
+        rejectedAt:now},now));
+    }
+    return {};
+  }
+  if(type==="driverSuspend"){
+    // Suspension is not a document verdict. The documents stay approved; the
+    // account is simply not allowed to take rides until it is lifted.
+    checkAdmin(actor);
+    const usr=value(await u.get("profile",d.id));
+    const suspend=d.suspend===true;
+    const note=String(d.note??"").trim().slice(0,200);
+    requireThat(!suspend||note.length>=3,"Suspension ki wajah likhein.",422);
+    await u.put(profileEntry(d.id,{...usr,accountStatus:suspend?"suspended":"active",
+      suspendNote:note,suspendedAt:suspend?now:0},now));
+    return {};
   }
   if(type==="settings"){
     checkAdmin(actor);const rate=Math.round(Number(d.percent)*100);
@@ -315,7 +460,7 @@ async function mutate(u,actor,type,d,now) {
   }
   const row=await u.get("trip",String(d.trip||"")),trip=tripCities(value(row,"Booking nahin mili."));
   if(type==="offer"){
-    checkDriver(profile);requireOpen(trip,now);
+    checkDriver(profile);requireLicence(profile,now);requireOpen(trip,now);
     requireThat(trip.passenger!==aid,"Apni booking par offer nahin bhej sakte.");
     const fare=money(d.fare),fee=feeFor(profile,fare,trip.rate,now);
     const duration=Number(d.duration??180);
@@ -330,7 +475,7 @@ async function mutate(u,actor,type,d,now) {
   if(type==="select"){
     requireThat(trip.passenger===aid,"Yeh aapki booking nahin hai.",403);requireOpen(trip,now);
     const offer=value(await u.get("offer",trip.id+"."+d.driver),"Offer nahin mila.");
-    const driver=value(await u.get("profile",offer.driver));checkDriver(driver);
+    const driver=value(await u.get("profile",offer.driver));checkDriver(driver);requireLicence(driver,now);
     const w=(await u.get("wallet",offer.driver))?.body||emptyWallet();
     const fee=feeFor(driver,offer.fare,trip.rate,now);
     requireThat(fee===0||w.balance-w.held>=fee,"Driver ka available balance kam hai. Doosra offer select karein.",409);
@@ -395,6 +540,9 @@ async function mutate(u,actor,type,d,now) {
   const w=value(await u.get("wallet",aid));
   if(type==="start"){
     requireThat(trip.status==="booked","Ride booked honi chahiye.",409);
+    // The licence is checked again at pickup: a driver whose licence expired
+    // between quoting and starting must not begin the journey.
+    requireLicence(profile,now);
     requireThat(!w.active,"Pehle apni current ride complete karein.",409);
     requireThat(now>=trip.when-30*60000,"Pickup se 30 minute pehle ride shuru kar sakte hain.",409);
     requireThat(!trip.lockedUntil||now>=trip.lockedUntil,"PIN ke liye paanch minute baad dobara koshish karein.",429);
@@ -433,14 +581,17 @@ async function dashboard(repo,actor,now=Date.now(),route={}){
   const me=pr?.body??null;
   const settings=settingsOf(setting?.body);
   const state={me,admin:actor.admin,settings,now};
-  if(!me)return state;
-  const driver=me.driverState==="approved";
+  // The operator may have no profile of their own (the account is granted by
+  // phone number, not by signing up), so "no profile" must not mean "stop here":
+  // the review queues are exactly what an operator opens the app for.
+  if(!me&&!actor.admin)return state;
+  const driver=driverStateOf(me)==="verified";
   const [my,assigned,open,wl,ledger,topups,pending,applications,stats,driverOffers]=await Promise.all([
     repo.list("trip",{p:aid},120),driver?repo.list("trip",{q:aid},120):[],
     driver?repo.list("trip",{s:"open",excludeOwner:aid,activeAt:now,from:cityName(route.from),to:cityName(route.to)},160,true):[],
     driver?repo.get("wallet",aid):null,driver?repo.list("ledger",{p:aid},80):[],
     driver?repo.list("topup",{p:aid},60):[],
-    actor.admin?repo.list("topup",{s:"pending"},100):[],actor.admin?repo.list("profile",{s:"pending"},100):[],
+    actor.admin?repo.list("topup",{s:"pending"},100):[],actor.admin?repo.list("profile",{s:"docs_pending"},100):[],
     actor.admin?repo.get("config","income"):null,driver?repo.list("offer",{q:aid},160):[]]);
   // Each role sees exact locations and contact details only for its own matched trips.
   state.my=my.map(r=>cleanTrip(r.body,aid));
@@ -451,12 +602,32 @@ async function dashboard(repo,actor,now=Date.now(),route={}){
   state.ledger=ledger.map(r=>({...r.body,time:r.t,detail:r.s==="fee"?r.body.detail.split(" → ").map(cityName).join(" → "):r.body.detail}));
   state.topups=topups.map(r=>({...r.body,time:r.t}));
   state.pending=pending.map(r=>({...r.body,id:r.id}));
-  state.applications=applications.map(r=>({...r.body,id:r.id}));
+  // The review queue carries the documents, but the images are large: the list
+  // is sent without them and each file is fetched only when the operator opens
+  // it, so one page load does not drag four photos per driver over the network.
+  const strip=({cnicFront,cnicBack,licenceFront,vehicleDoc,...rest})=>rest;
+  state.applications=applications.map(r=>({...strip(r.body.docs||{}),id:r.id,
+    driverState:driverStateOf(r.body),name:r.body.name||"",phone:r.body.phone||"",
+    car:r.body.car,plate:r.body.plate,
+    cnic:r.body.cnic||"",licence:r.body.licence||null,verifiedAt:r.body.verifiedAt||0,
+    reviewNote:r.body.reviewNote||"",accountStatus:r.body.accountStatus||"active",
+    hasDocs:Object.keys(r.body.docs||{})}));
+  if(actor.admin){
+    const [verifiedRows,suspendedRows,rejectedRows]=await Promise.all([
+      repo.list("profile",{s:"verified"},200),repo.list("profile",{s:"suspended"},200),
+      repo.list("profile",{s:"docs_rejected"},200)]);
+    const brief=(r)=>({id:r.id,name:r.body.name,phone:r.body.phone,car:r.body.car||"",
+      plate:r.body.plate||"",licence:r.body.licence||null,verifiedAt:r.body.verifiedAt||0,
+      suspendNote:r.body.suspendNote||"",reviewNote:r.body.reviewNote||""});
+    state.driverRoster=verifiedRows.map(brief);
+    state.suspended=suspendedRows.map(brief);
+    state.rejected=rejectedRows.map(brief);
+  }
   state.stats=stats?.body||{revenue:0,completed:0};
   // Resolved payment plan: the UI never computes expiry itself.
-  state.plan={mode:payModeOf(me),until:me.planUntil||0,left:planLeft(me,now),active:planActive(me,now),dayRate:settings.dayRate};
+  state.plan={mode:payModeOf(me),until:(me&&me.planUntil)||0,left:planLeft(me,now),active:planActive(me,now),dayRate:settings.dayRate};
   // Ratings a driver has received, newest first, for the trust card on their tab.
-  state.rating={average:me.rating||0,count:me.ratingCount||0};
+  state.rating={average:(me&&me.rating)||0,count:(me&&me.ratingCount)||0};
   if(driver){
     const reviews=await repo.list("rating",{q:aid},30);
     state.reviews=reviews.map(r=>({stars:r.body.stars,comment:r.body.comment,from:r.body.from,to:r.body.to,time:r.t}));
@@ -482,5 +653,5 @@ async function offersFor(repo,actor,id){
 }
 
 export {
-  CITIES, SLOT, HOUR, DAY, RUPEE, DEFAULT_SETTINGS, LEGACY_MAKLI, PilotError, Race, settingsOf, cityName, tripCities, requireThat, label, money, moneyFee, phoneNumber, normaliseQr, item, profileEntry, walletEntry, tripEntry, emptyWallet, payModeOf, planActive, planLeft, feeFor, openNow, cleanTrip, dashboard, change, offersFor, earnings, earningsReport, receiptBody, receiptEntry, receiptFor
+  CITIES, SLOT, HOUR, DAY, RUPEE, DEFAULT_SETTINGS, LEGACY_MAKLI, PilotError, Race, settingsOf, cityName, tripCities, requireThat, label, money, moneyFee, phoneNumber, normaliseQr, item, profileEntry, walletEntry, tripEntry, emptyWallet, payModeOf, planActive, planLeft, feeFor, openNow, cleanTrip, dashboard, change, offersFor, earnings, earningsReport, receiptBody, receiptEntry, receiptFor, driverStateOf, isSuspended, licenceValid, requireLicence, driverDoc, digitsOnly, readExpiry
 };

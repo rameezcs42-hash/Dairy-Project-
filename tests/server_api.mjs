@@ -104,11 +104,22 @@ ok(notAdmin.status === 403, "a passenger cannot change platform settings");
 
 console.log("\n=== Driver application and approval ===");
 {
-  const apply = await call("/api/change", { token: dt, body: { type: "driverApply", input: { car: "Toyota Corolla", plate: "abc-123" }, key: key("apply") } });
+  const IMG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+  const apply = await call("/api/change", { token: dt, body: { type: "driverApply",
+    input: { car: "Toyota Corolla", plate: "abc-123", cnic: "4210123456789", licenceNo: "LHR-99-1234", licenceExpiry: "31-12-2030" },
+    key: key("apply") } });
   ok(apply.status === 200, "driver submits a vehicle application");
 
+  // Registering the vehicle does not open the gate: the documents do.
   const driverState = await call("/api/state", { token: dt });
-  ok(driverState.body.me.driverState === "pending", "application is pending, driver still cannot take rides");
+  ok(driverState.body.me.driverState === "unregistered", "a registered vehicle alone leaves the driver unregistered");
+
+  const docs = await call("/api/change", { token: dt, body: { type: "driverDocuments",
+    input: { cnicFront: IMG, cnicBack: IMG, licenceFront: IMG, vehicleDoc: IMG }, key: key("docs") } });
+  ok(docs.status === 200 && docs.body.complete === true, "all four documents are accepted");
+
+  const pending = await call("/api/state", { token: dt });
+  ok(pending.body.me.driverState === "docs_pending", "application is pending, driver still cannot take rides");
 
   // 403 (not 404) is the point: approval is checked before the trip is looked
   // up, so an unapproved driver learns nothing about which trip ids exist.
@@ -123,7 +134,7 @@ console.log("\n=== Driver application and approval ===");
   ok(approved.status === 200, "operator approves the driver");
 
   const after = await call("/api/state", { token: dt });
-  ok(after.body.me.driverState === "approved", "driver is approved");
+  ok(after.body.me.driverState === "verified", "driver is verified");
   ok(after.body.me.plate === "ABC-123", "number plate is upper-cased on the way in");
 }
 
@@ -213,7 +224,12 @@ console.log("\n=== Privacy: what each side can see ===");
   const ot = other.body.token;
   // Registering as a driver is not the same as applying: the application is a
   // separate step, and only pending applications reach the operator.
-  await call("/api/change", { token: ot, body: { type: "driverApply", input: { car: "Suzuki Alto", plate: "XYZ-789" }, key: key("apply2") } });
+  const IMG2 = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+  await call("/api/change", { token: ot, body: { type: "driverApply",
+    input: { car: "Suzuki Alto", plate: "XYZ-789", cnic: "4210199999991", licenceNo: "LHR-99-8888", licenceExpiry: "31-12-2031" },
+    key: key("apply2") } });
+  await call("/api/change", { token: ot, body: { type: "driverDocuments",
+    input: { cnicFront: IMG2, cnicBack: IMG2, licenceFront: IMG2, vehicleDoc: IMG2 }, key: key("docs2") } });
   const apps = await call("/api/state", { token: opToken });
   const secondId = (apps.body.applications || []).find((a) => a.phone === "03007776666")?.id;
   ok(!!secondId, "the second application reaches the operator");

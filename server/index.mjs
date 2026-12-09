@@ -233,19 +233,27 @@ async function preAuthorise(actor, type, input) {
   if (adminOnly.includes(type) && !actor.admin) {
     throw new AuthError("Sirf operator yeh kaam kar sakta hai.", 403);
   }
-  const state = profile.driverState;
-  // Applying is open to anyone who is not already approved or waiting.
-  if (type === "driverApply" && !["none", "rejected"].includes(state)) {
+  // Resolve through the engine's own helper so this file cannot drift from the
+  // engine again: the old copy of this check still compared against "approved"
+  // after the engine had moved to "verified", which locked verified drivers out
+  // of every driver action at the HTTP layer while the engine kept letting them
+  // through in practice mode.
+  const state = engine.driverStateOf(profile);
+  // Registering a vehicle is open to anyone not already verified or waiting.
+  if (type === "driverApply" && !["unregistered", "docs_rejected"].includes(state)) {
     throw new AuthError("Driver application pehle se maujood hai.", 409);
   }
-  // Everything else driver-side needs an approved driver. start/finish are
+  // Everything else driver-side needs a verified driver. start/finish are also
   // checked by the engine against the trip's assigned driver.
   // `rate` is a passenger action, so it is not in this list - the engine checks
   // that the rater owns the trip.
-  const needsApproval = ["topup", "payMode", "offer", "start", "finish"];
-  if (needsApproval.includes(type) && state !== "approved") {
-    throw new AuthError("Driver approval zaroori hai.", 403);
+  const needsApproval = ["topup", "payMode", "offer", "start", "finish", "licenceRenew"];
+  if (needsApproval.includes(type)) {
+    if (state !== "verified") throw new AuthError("Driver verification zaroori hai.", 403);
+    if (engine.isSuspended(profile)) throw new AuthError("Aap ka account suspend hai. Operator se rabta karein.", 403);
   }
+  // Uploading documents is how a driver *becomes* verified, so it only needs a
+  // profile - the engine decides when all four have arrived.
   return;
 }
 
@@ -287,6 +295,12 @@ async function routes(req, res, url) {
     // Anything privileged (settings, approvals) is still admin-gated in the engine.
     const result = await engine.change(store, actor, type, body.input ?? {}, key);
     return json(res, 200, result);
+  }
+
+  if (url.pathname.startsWith("/api/driver-doc/") && req.method === "GET") {
+    const actor = await actorFor(req);
+    const [, , , id, kind] = url.pathname.split("/");
+    return json(res, 200, await engine.driverDoc(store, actor, decodeURIComponent(id || ""), decodeURIComponent(kind || "")));
   }
 
   if (url.pathname.startsWith("/api/receipt/") && req.method === "GET") {

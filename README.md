@@ -1,4 +1,4 @@
-# Sawari Sindh 1.7
+# Sawari Sindh 1.8
 
 Karachi, Thatta, Makli aur Hyderabad ke darmiyan poori gaari ki booking. Do hisse:
 
@@ -109,6 +109,74 @@ wajah dikhata hai aur driver platform ko fee ka hisaab.
 | Print | `window.print()` — print stylesheet sirf raseed chhaapta hai |
 
 `GET /api/receipt/:id` par bhi milti hai.
+
+## Driver documents aur verification (1.8)
+
+Pehle "approved" hona hi sab kuch tha, aur approval ka koi saboot na tha — driver
+gaari ka naam likh deta aur operator haan keh deta. Ab **register karna** aur
+**verified hona** do alag cheezein hain. Sirf documents ki manzoori driver ko
+rides lene deti hai.
+
+### Driver kya bhejta hai
+
+| Document | Kab chahiye |
+| --- | --- |
+| CNIC (aage + peeche) | Hamesha |
+| Driving licence (tasveer) | Hamesha |
+| Gaari ke documents | Hamesha |
+| Licence **number + expiry date** | Hamesha — register karte waqt hi |
+
+Chaar tasveerein apradh nahin, magar woh lena zaroori hai: platform ka poora
+bharosa is baat par hai ke gaari chalane wala qanooni taur par gaari chala sakta hai.
+Tasveerein browser mein data URL ban jati hain (1.5 MB se bari nahin), is liye app
+ko koi naya upload server nahin chahiye.
+
+### Driver ke chaar haal
+
+| Haal | Matlab | Ride le sakta hai? |
+| --- | --- | --- |
+| `unregistered` | Account hai, gaari/CNIC nahin diya | Nahin |
+| `docs_pending` | Sab bhej diya, operator ka intezar | Nahin |
+| `verified` | Operator ne tasdeeq ki | **Haan** — bashart-e-live licence |
+| `docs_rejected` | Operator ne wajah ke sath wapas kiya | Nahin, dobara bhejna hoga |
+
+Purane `approved` / `pending` / `rejected` rows khud-ba-khud naye naam par aa
+jate hain, is liye purana data ban nahin hota.
+
+**Suspend** alag cheez hai. `accountStatus: "suspended"` (wajah ke sath) verified
+driver ko bhi rook deta hai — operator isay alag tab mein dekhta hai, taake
+"documents theek nahin" aur "driver masla hai" mil na jayein.
+
+### Licence ki muddat
+
+Expiry date **register karte waqt** save hoti hai, aur **har** ride (offer, select,
+start) par check hoti hai. Muddat khatam to:
+
+> Driving licence ki muddat khatam ho chuki hai. Nai licence se dobara tasdeeq karwayein.
+
+Driver ko block karne ke bajaye app usay **renewal form** dikhata hai — naya number,
+nayi expiry, nai tasveer. Renewal karne par status `verified` hi rehta hai (nayi
+manzoori ka intezar nahin), kyunke document pehle hi manzoor ho chuka hai.
+
+### Operator ka panel
+
+Panel ab tabs mein hai, taake ek hi lambe page par chaar cheezein na hon:
+
+`Documents` (review queue, tasveer dekhne ke sath) · `Drivers` (verified roster,
+suspend/unsuspend) · `Money` (top-ups, commission) · `Settings` (rate, QR)
+
+Reject karte waqt **wajah likhna zaroori** hai (kam az kam 3 harf) — driver ko wohi
+wajah dikhti hai, warna usay pata hi nahin chalega kya theek karna hai.
+
+Tasveerein `GET /api/driver-doc/:id/:kind` se milti hain — sirf operator, aur sirf
+chaar qismon ke liye. Baqi koi driver ki CNIC nahin dekh sakta.
+
+### Security note
+
+Driver ka `profile` row hi sach hai. Server ka `preAuthorise` ab **engine ke
+`driverStateOf`/`isSuspended`** call karta hai, apna alag check nahin rakhta —
+warna dono jagah ka niyam alag ho jata hai (aur version 1.8 se pehle ho chuka tha:
+engine ne `verified` maan liya tha jabke HTTP layer `approved` dhoond raha tha).
 
 ## Build
 
