@@ -1,0 +1,92 @@
+/* Render dashboard look-alike for the walkthrough screenshots.
+   Drawn to match Render's real layout: dark top bar, left rail, white cards. */
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  width:1280px;height:800px;overflow:hidden;
+  font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  background:#f5f6f7;color:#1f2933;
+}
+.topbar{
+  height:52px;background:#1a1d21;color:#fff;display:flex;align-items:center;
+  padding:0 20px;gap:22px;font-size:13px;
+}
+.logo{width:26px;height:26px;border-radius:6px;background:#4f46e5;
+  display:grid;place-items:center;font-weight:800;font-size:15px}
+.topbar .ws{font-weight:600}
+.topbar .spacer{flex:1}
+.topbar .pill{background:#2b3036;padding:5px 11px;border-radius:6px;font-size:12px;color:#c9d1d9}
+
+.layout{display:flex;height:748px}
+.rail{width:220px;background:#fff;border-right:1px solid #e4e7eb;padding:16px 0;font-size:13px}
+.rail div{padding:9px 20px;color:#52606d;display:flex;align-items:center;gap:9px}
+.rail div.on{background:#eef2ff;color:#4338ca;font-weight:600;border-right:2px solid #4f46e5}
+.rail .grp{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#9aa5b1;
+  padding:16px 20px 6px;font-weight:600}
+
+.main{flex:1;padding:22px 26px;overflow:hidden}
+h1{font-size:20px;font-weight:650;letter-spacing:-.01em;margin-bottom:4px}
+.sub{color:#616e7c;font-size:13px;margin-bottom:20px}
+
+.card{background:#fff;border:1px solid #e4e7eb;border-radius:8px;padding:18px 20px;margin-bottom:14px}
+.card h2{font-size:13px;font-weight:650;margin-bottom:14px;color:#1f2933}
+
+.field{display:flex;align-items:center;gap:14px;margin-bottom:11px}
+.field label{width:150px;font-size:13px;color:#3e4c59;flex:none}
+.input{
+  flex:1;border:1px solid #cbd2d9;border-radius:6px;padding:7px 10px;
+  font:13px ui-monospace,SFMono-Regular,Menlo,monospace;color:#1f2933;background:#fff;
+  min-height:34px;display:flex;align-items:center;
+}
+.input.mono{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.input.sel{justify-content:space-between}
+.input.sel::after{content:"▾";color:#7b8794;margin-left:8px}
+.hint{font-size:12px;color:#7b8794;margin-top:4px}
+
+.btn{background:#4f46e5;color:#fff;border:0;border-radius:6px;padding:8px 16px;
+  font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:7px}
+.btn.ghost{background:#fff;color:#3e4c59;border:1px solid #cbd2d9}
+.btn.dark{background:#1f2933}
+
+.tabs{display:flex;gap:2px;border-bottom:1px solid #e4e7eb;margin-bottom:16px}
+.tabs span{padding:9px 15px;font-size:13px;color:#616e7c}
+.tabs span.on{color:#4338ca;font-weight:600;box-shadow:inset 0 -2px 0 #4f46e5}
+
+.status{display:inline-flex;align-items:center;gap:6px;font-size:12px;
+  background:#e3f9e5;color:#146c2e;padding:4px 10px;border-radius:99px;font-weight:600}
+.dot{width:7px;height:7px;border-radius:50%;background:#22c55e}
+
+.url{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;
+  background:#f5f6f7;border:1px solid #e4e7eb;border-radius:6px;padding:12px 14px;
+  display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+
+table{width:100%;border-collapse:collapse;font-size:13px}
+td{padding:9px 0;border-bottom:1px solid #f0f2f5;color:#3e4c59}
+td:first-child{color:#7b8794;width:170px}
+tr:last-child td{border-bottom:0}
+
+.annot{position:absolute;display:flex;align-items:center;gap:10px}
+.num{
+  width:30px;height:30px;border-radius:50%;background:#dc2626;color:#fff;
+  font-weight:800;font-size:15px;display:grid;place-items:center;flex:none;
+  box-shadow:0 2px 10px rgba(220,38,38,.4);border:2px solid #fff;
+}
+.callout{
+  background:#dc2626;color:#fff;font-size:13px;font-weight:600;
+  padding:9px 14px;border-radius:8px;max-width:330px;line-height:1.4;
+  box-shadow:0 4px 16px rgba(220,38,38,.28);
+}
+.callout b{display:block;font-size:11px;text-transform:uppercase;
+  letter-spacing:.05em;opacity:.85;margin-bottom:2px;font-weight:700}
+
+.browser{background:#fff;border:1px solid #e4e7eb;border-radius:8px;overflow:hidden;margin-bottom:14px}
+.browser .bar{background:#f5f6f7;border-bottom:1px solid #e4e7eb;padding:9px 14px;
+  font-size:12px;color:#7b8794;font-family:ui-monospace,monospace}
+.browser .body{padding:26px 24px;text-align:center}
+.big-ok{font-size:44px;line-height:1;margin-bottom:10px}
+.json{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;
+  background:#0f172a;color:#a5f3a0;padding:14px 16px;border-radius:6px;text-align:left}
+
+.title-strip{background:#111827;color:#fff;padding:14px 26px;display:flex;
+  justify-content:space-between;align-items:center}
+.title-strip .t{font-size:15px;font-weight:650}
+.title-strip .n{font-size:12px;color:#9ca3af}

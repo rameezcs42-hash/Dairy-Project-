@@ -1,0 +1,22 @@
+# Android / Gradle
+.gradle/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+
+# Signing material - never commit these
+keystore.properties
+*.jks
+*.keystore
+
+# Backend runtime data
+server/data/
+server/public/*.apk
+
+# Test and tool output
+preview/
+node_modules/
+*.log
+.DS_Store

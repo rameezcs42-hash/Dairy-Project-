@@ -1,0 +1,58 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="style.css"></head>
+<body>
+<div class="topbar">
+  <div class="logo">R</div><span class="ws">Sawari Sindh</span>
+  <span class="spacer"></span><span class="pill">Free instance</span>
+</div>
+<div class="layout">
+  <div class="rail">
+    <div class="grp">sawari-sindh</div>
+    <div class="on">▤ Events</div>
+    <div>◫ Logs</div>
+    <div>⚙ Settings</div>
+    <div>⛁ Environment</div>
+    <div>◔ Metrics</div>
+  </div>
+  <div class="main" style="position:relative">
+    <div class="tabs"><span>Overview</span><span class="on">Settings</span><span>Deploys</span><span>Env</span></div>
+    <h1>Service settings</h1>
+    <p class="sub">These four fields decide whether the app works. Copy them exactly.</p>
+
+    <div class="card">
+      <h2>Settings</h2>
+      <div class="field"><label>Name</label><div class="input">sawari-sindh</div></div>
+      <div class="field"><label>Region</label><div class="input sel">Singapore</div></div>
+      <div class="field"><label>Branch</label><div class="input">main</div></div>
+      <div class="field" style="position:relative" id="f-root">
+        <label>Root Directory</label>
+        <div class="input" style="border-color:#4f46e5;background:#f5f3ff;font-weight:700">server</div>
+        <div class="annot" style="right:-8px;top:-4px">
+          <div class="num">2</div>
+          <div class="callout" style="max-width:250px"><b>Ahem</b>backend <code>server/</code> folder mein hai</div>
+        </div>
+      </div>
+      <div class="field"><label>Runtime</label><div class="input sel">Node</div></div>
+      <div class="field"><label>Build Command</label><div class="input">npm install</div></div>
+      <div class="field"><label>Start Command</label><div class="input">node index.mjs</div></div>
+      <div class="field"><label>Instance Type</label><div class="input sel">Free — 512 MB · 0.1 CPU</div></div>
+    </div>
+
+    <div class="card">
+      <h2>Environment variables</h2>
+      <div class="field">
+        <label>OPERATOR_PHONE</label>
+        <div class="input" style="border-color:#dc2626;background:#fef2f2">03xxxxxxxxx</div>
+        <div class="annot" style="right:-8px;top:-22px">
+          <div class="num">3</div>
+          <div class="callout" style="max-width:270px"><b>Zaroori</b>isi number se operator panel chalega</div>
+        </div>
+      </div>
+      <div class="field">
+        <label>DATABASE_URL</label>
+        <div class="input mono" style="border-color:#4f46e5;background:#f5f3ff">postgresql://user:pass@ep-xxx.neon.tech/neondb</div>
+      </div>
+      <div class="hint">Render ka free disk ephemeral hai — SQLite restart par mit jata hai. Neon ka free Postgres permanent hai.</div>
+    </div>
+  </div>
+</div>
+</body></html>

@@ -1,0 +1,121 @@
+plugins { id 'com.android.application' }
+
+// Release signing reads from keystore.properties at the repo root (git-ignored).
+// If it is missing - e.g. a fresh clone, CI, or a contributor - the release
+// build still configures, just unsigned, so the project is never un-buildable.
+def keystorePropsFile = rootProject.file('keystore.properties')
+def keystoreProps = new Properties()
+def hasSigning = false
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+    hasSigning = keystoreProps['storeFile'] && keystoreProps['storePassword'] &&
+                 keystoreProps['keyAlias'] && keystoreProps['keyPassword']
+}
+
+android {
+    namespace 'pk.raahi.sindh'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'pk.raahi.sindh.rides'
+        minSdk 26
+        targetSdk 36
+        versionCode 6
+        versionName '1.5'
+
+        // Backend the app talks to. Override per build:
+        //   ./gradlew assembleRelease -PapiOrigin=https://staging.example.pk
+        // gradle.properties can also set apiOrigin for a local dev build.
+        def origin = (project.findProperty('apiOrigin') ?: 'https://api.sawarisindh.pk')
+        buildConfigField 'String', 'API_ORIGIN', '"' + origin + '"'
+
+        // The page ships inside the APK and reads its own copy of the origin at
+        // runtime, so the Java constant and LIVE_ORIGIN in start.html must never
+        // drift apart. Point them at different servers and riders silently talk
+        // to the wrong backend, so the build fails here instead.
+        def pageSource = new File(project(':app').projectDir, 'src/main/assets/start.html').getText('UTF-8')
+        def match = pageSource =~ /const LIVE_ORIGIN = "([^"]+)"/
+        def pageOrigin = match.find() ? match.group(1) : ''
+        if (pageOrigin != origin) {
+            throw new GradleException(
+                "start.html LIVE_ORIGIN (" + pageOrigin + ") does not match apiOrigin (" + origin + "). " +
+                "Update both, or pass -PapiOrigin=" + pageOrigin + " to match the page.")
+        }
+
+        // The shipped default points at a domain that has not been bought yet.
+        // Shipping it silently would give every rider an app that cannot sign in,
+        // so a release build must name a real backend. Debug builds are exempt so
+        // practice mode still runs.
+        if (pageOrigin.contains("sawarisindh.pk")) {
+            logger.warn("WARNING: API_ORIGIN is the placeholder " + pageOrigin +
+                ". Buy the domain or pass -PapiOrigin=https://<your real URL> before shipping.")
+        }
+    }
+
+    signingConfigs {
+        release {
+            if (hasSigning) {
+                // Paths are resolved relative to the app module.
+                storeFile rootProject.file(keystoreProps['storeFile'])
+                storePassword keystoreProps['storePassword']
+                keyAlias keystoreProps['keyAlias']
+                keyPassword keystoreProps['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        // WebView debugging on a debug build lets Chrome's inspector attach to
+        // the app over adb. It must stay off in release: an inspector can read
+        // the session token out of localStorage.
+        debug {
+            buildConfigField 'boolean', 'WEBVIEW_DEBUG', 'true'
+            minifyEnabled false
+        }
+
+        release {
+            if (hasSigning) signingConfig signingConfigs.release
+            buildConfigField 'boolean', 'WEBVIEW_DEBUG', 'false'
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+// A release APK that cannot reach its backend is worse than no APK: riders
+// install it, nothing works, and they uninstall. Refuse to build one.
+gradle.taskGraph.whenReady { graph ->
+    def wantsRelease = graph.allTasks.any {
+        it.name.toLowerCase().contains('release') && it.name.toLowerCase().contains('assemble')
+    }
+    if (!wantsRelease) return
+    def origin = (project.findProperty('apiOrigin') ?: (project.hasProperty('apiOrigin')
+        ? project.property('apiOrigin') : 'https://api.sawarisindh.pk'))
+    if (String.valueOf(origin).contains('sawarisindh.pk')) {
+        throw new GradleException(
+            "Release build blocked: apiOrigin is the placeholder https://api.sawarisindh.pk " +
+            "and that domain is not live. Build with -PapiOrigin=https://<real url> " +
+            "(see DOMAIN_OPTIONS.md for a free HTTPS option).")
+    }
+}
+
+// Fail loudly at the start of a release build if signing is not configured,
+// rather than producing an unsigned artefact that Play Store will bounce.
+gradle.taskGraph.whenReady { graph ->
+    def wantsRelease = graph.allTasks.any { it.name.toLowerCase().contains('release') }
+    if (wantsRelease && !hasSigning) {
+        throw new GradleException(
+            "Release build needs signing. Copy keystore.properties.example to keystore.properties, " +
+            "create the keystore with keytool (see COMMERCIAL_RELEASE_STEPS.md B2), and fill in the values.")
+    }
+}

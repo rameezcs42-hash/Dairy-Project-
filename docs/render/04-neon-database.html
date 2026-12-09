@@ -1,0 +1,49 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="style.css"></head>
+<body>
+<div class="title-strip">
+  <span class="t">Neon — Project dashboard</span>
+  <span class="n">Free plan · no card</span>
+</div>
+<div class="layout" style="height:748px">
+  <div class="rail">
+    <div class="grp">Project</div>
+    <div class="on">▤ Dashboard</div>
+    <div>◫ Tables</div>
+    <div>⚙ Branches</div>
+    <div>◔ Settings</div>
+  </div>
+  <div class="main" style="position:relative">
+    <h1>Connection string</h1>
+    <p class="sub">Region: Singapore · Postgres 17 · Free plan</p>
+
+    <div class="card">
+      <h2>Connect to your database</h2>
+      <div class="input mono" style="border-color:#4f46e5;background:#f5f3ff;padding:12px">
+        postgresql://neondb_owner:npg_xxxxxxxx@ep-cool-1234.ap-southeast-1.aws.neon.tech/neondb?sslmode=require
+      </div>
+      <div style="display:flex;gap:8px;margin-top:12px">
+        <span class="btn">Copy</span>
+        <span class="btn ghost">Show password</span>
+      </div>
+      <div class="hint" style="margin-top:12px">
+        Yeh Render ke DATABASE_URL mein paste karein. Card ki zaroorat nahi.
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Free plan limits</h2>
+      <table>
+        <tr><td>Storage</td><td>1 GB per project</td></tr>
+        <tr><td>Compute</td><td>100 CU-hours per month</td></tr>
+        <tr><td>Idle</td><td>Scales to zero after 5 min, wakes on next query</td></tr>
+        <tr><td>PCI / card</td><td>Not required</td></tr>
+      </table>
+    </div>
+
+    <div class="annot" style="top:120px;right:24px">
+      <div class="num">5</div>
+      <div class="callout" style="max-width:270px"><b>Copy</b>poori string, <code>?sslmode=require</code> samet</div>
+    </div>
+  </div>
+</div>
+</body></html>
