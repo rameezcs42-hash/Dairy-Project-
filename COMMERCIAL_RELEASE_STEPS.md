@@ -45,7 +45,31 @@ Hal (2 options):
 - **Fast fix:** `<application android:enableOnBackInvokedCallback="false">` temporary opt-out
 - **Proper fix:** `OnBackInvokedDispatcher` + `OnBackInvokedCallback` (API 33+)
 
-### B2. Release signing config nahi hai (hard blocker)
+### B2. Release signing config - CODE TAYYAR HAI, aap ko keystore banana hai
+
+Ab `app/build.gradle` `keystore.properties` (git-ignored) se signing padhta hai.
+Aap ko sirf 3 kaam karne hain:
+
+```bash
+# 1. Keystore banayein (ek dafa, phir kabhi na)
+keytool -genkeypair -v -keystore sawari-release.jks -alias sawari \
+  -keyalg RSA -keysize 4096 -validity 10000
+
+# 2. Template copy karein aur asal password likhein
+cp keystore.properties.example keystore.properties
+
+# 3. Release build
+./gradlew bundleRelease
+```
+
+Agar `keystore.properties` na ho to release build saaf error de kar ruk jayegi
+(unsigned artefact nahi banega), aur `assembleDebug` bina kisi masle ke chalti rahegi.
+
+---
+
+<details><summary>Purana masla (reference)</summary>
+
+B2. Release signing config nahi hai (hard blocker)
 
 ```bash
 $ grep -ri 'signingConfig' app/build.gradle
@@ -89,6 +113,8 @@ android {
 (Google Drive + laptop + USB). Agar yeh kho gayi to aap **kabhi** app update nahi kar sakenge.
 Play Store nayi app samajh kar accept nahi karega. Yeh woh ghalti hai jis ki wajah se
 developers app dobara zero se banate hain.
+
+</details>
 
 ### B3. Launcher icon adhoora hai (Play Store reject)
 
