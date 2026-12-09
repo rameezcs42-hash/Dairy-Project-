@@ -209,6 +209,24 @@ free-vs-VPS cost comparison, a step-by-step Render deploy, and - importantly - t
 day-to-day operation happens in the **in-app operator panel**, not on the server.
 Voice notes: `audio/voice-note-10..12`.
 
+**Audit result (checked against the repo and the live host):** there is no
+backend in this repository, and never was in its 10 commits. No `server/`,
+`backend/` or `api/` directory, no GitHub Actions workflow, no built APK, and
+no JDK or Android SDK in this environment. The `LIVE_ORIGIN` the app points at
+(`raahi-sindh-intercity.rameezcs42.chatgpt.site`) is dead - SSL handshake fails,
+HTTP 000 - so sign-in, live bookings and the APK download link all fail; only
+practice mode works, since `start.html` ships inside the APK.
+
+`SERVER_GUIDE.md` also models the 450-member WhatsApp group: ~150-250 open the
+link, only ~30-60 get past the ChatGPT sign-in, so a staged 60-100 rollout beats
+blasting all 450. Load math: the app polls every 12 s, so 60 concurrent users is
+~5 req/s and ~4 GB/month - CPU is never the constraint, bandwidth is. That rules
+out Render's free tier (5 GB cap, sleeps after 15 min) and points at a Pakistani
+VPS with 1 TB transfer, e.g. Truehost Cloud VPS 1 at Rs 1,913.54/mo which also
+hosts the backend, landing page, APK download and database in one box.
+
+Voice notes: `audio/voice-note-13..15`.
+
 ## Running a 100-user beta before Play Store
 
 `BETA_100_USERS.md` is the practical guide: role breakdown (needs ~15-20 drivers,
