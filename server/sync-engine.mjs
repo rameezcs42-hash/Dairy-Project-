@@ -37,7 +37,7 @@ const names = [
   "label", "money", "moneyFee", "phoneNumber", "normaliseQr", "item",
   "profileEntry", "walletEntry", "tripEntry", "emptyWallet", "payModeOf",
   "planActive", "planLeft", "feeFor", "openNow", "cleanTrip",
-  "dashboard", "change", "offersFor",
+  "dashboard", "change", "offersFor", "earnings", "earningsReport",
 ];
 for (const n of names) {
   if (!new RegExp(`(function|class|const) ${n}\\b`).test(body)) {
