@@ -1,4 +1,4 @@
-# Sawari Sindh 1.4
+# Sawari Sindh 1.5
 
 Karachi, Thatta, Makli aur Hyderabad ke darmiyan poori gaari ki booking. Do hisse:
 
@@ -36,6 +36,32 @@ mein hold hota hai, cancel par release, completion par kat jata hai aur Rs 2,760
 driver ki cash kamai banti hai. Operator fee badal sakta hai; pehle se bani booking
 apni purani rate rakhti hai. Driver ki requests screen khuli ho to har 12 second
 refresh hoti hai.
+
+## Driver rating (1.5)
+
+Musafir ride mukammal hone ke baad driver ko **1-5 sitare** aur chaho to 200 harf
+tak tabsira de sakta hai. Yeh rating ek ride par sirf ek baar, sirf musafir de
+sakta hai, aur sirf mukammal ride par.
+
+Yeh sirf "score" nahin — musafir jab offers dekhta hai to har offer ke sath
+driver ki **average rating aur kul ratings** dikhti hain, taake ek 5-star jhooti
+tasveer na bana sake. Driver ko wohi numbers apne Driver tab par nazar aate hain,
+sath aakhri tabsire bhi.
+
+Rating se **paisa nahi badalta**: kiraya, commission aur wallet waise hi rehte
+hain. Rule engine mein hain, server aur app dono par ek hi tarah:
+
+| Cheez | Qanoon |
+| --- | --- |
+| Kaun | Sirf us ride ka musafir; driver khud ko rating nahin de sakta |
+| Kab | Sirf `completed` ride par |
+| Kitni baar | Ek ride par ek rating (dobara bheji to 409) |
+| Sitare | Poora number 1-5; `3.4` ghalat hai, round nahin kiya jata |
+| Driver id | Ride se aata hai, request se nahin |
+| Tabsira | 200 harf tak, optional |
+
+Test: `npm test` ka hissa — `tests/rating.mjs` (engine), `tests/rating_ui.mjs`
+(asli `start.html` jsdom mein), `tests/rating_live.mjs` (HTTP).
 
 ## Build
 

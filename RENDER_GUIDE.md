@@ -206,7 +206,7 @@ restart par gum. Do raste:
 **B. APK Google Drive / GitHub Releases par** — landing page ka link wahan le jayein
 
 > **Behtar: GitHub Releases.** Free, permanent, CDN ke saath.
-> `gh release create v1.4 Sawari-Sindh-1.4.apk`
+> `gh release create v1.5 Sawari-Sindh-1.5.apk`
 
 ---
 
