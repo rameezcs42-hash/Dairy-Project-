@@ -63,3 +63,71 @@ rebuilt locally:
 ```
 
 `compileSdk 35`, `minSdk 26`, `targetSdk 34`, AGP 8.7.3, Gradle 8.9.
+
+## Payment module update (1.3)
+
+Three new capabilities on top of the existing commission model. Everything is
+stored in the same `config`/`profile` records the app already used, so existing
+installs keep working untouched.
+
+### 1. Dual payment: commission **or** fixed per-day
+
+Drivers choose at runtime from **Wallet → Payment plan**:
+
+| Mode | What the driver pays | Where it is enforced |
+|---|---|---|
+| Commission (default) | `rate`% of each ride's fare, reserved on booking and charged on completion | `feeFor()` → `moneyFee()` |
+| Fixed per-day | **Rs 0 per ride** while a 24 h plan is live | `feeFor()` returns `0` |
+
+The admin sets the per-day price in **Operator panel → Fee aur payment details →
+Fixed per-day rate (Rs)**. Buying is a normal top-up with `plan: "day"`, so it
+flows through the existing receipt-reference → operator-approval path (no
+driver can self-activate a plan).
+
+Switching is guarded: `payMode` refuses `day` unless a live plan exists, and a
+lapsed driver is blocked from quoting with *"Per-day plan khatam hai"*.
+
+### 2. 24-hour auto-expiry
+
+`planUntil = approval time + 24 h`, stored on the driver profile.
+
+- Expiry is **computed on read** (`planActive(p, now)`), so it is exact and needs
+  no background job, alarm or `setInterval` — nothing to keep running.
+- Extending an unexpired plan stacks from the current expiry, not from now.
+- Approving a plan **does not touch the wallet balance** (it is access, not credit).
+- After expiry: quotes are refused, `state.plan.active` becomes `false`, and the
+  wallet card turns red with *"Plan expire ho gaya — naya plan lein"*.
+
+### 3. Dynamic QR code
+
+`settings.qr` holds the admin's QR image; the wallet screen renders it inside a
+fixed 196×196 placeholder box (`.qr-box`), so the layout never shifts.
+
+- Upload from the panel: pick a file (≤150 KB, read with `FileReader` into a data
+  URL) **or** paste base64 / a data URL into the textarea.
+- `normaliseQr()` only accepts `data:image/png|jpeg|jpg|webp|gif;base64,…` or bare
+  base64 (≤20 000 chars). `javascript:` and HTML payloads are rejected, and the
+  value is HTML-escaped again at render time — no markup can reach the WebView.
+- With no QR configured, the box shows *"QR code abhi set nahin"* instead of
+  collapsing.
+
+### Tests
+
+```bash
+npm test    # 131 assertions across 5 suites
+```
+
+| Suite | Assertions | Focus |
+|---|---|---|
+| `tools/engine_test.mjs` | 53 | Original booking/wallet engine still intact |
+| `tools/payment_test.mjs` | 38 | Dual mode, plan maths, 24 h expiry, QR validation |
+| `tests/webview_sim.mjs` | — | file:// + IndexedDB-denied boot |
+| `tests/e2e.mjs` | 11 | Book → quote → accept → PIN |
+| `tests/payment_ui.mjs` | 29 | Plan card, QR placeholder/render/removal, admin controls |
+
+### Not done (by design)
+
+The QR is stored as an **image**, not as a `UPI:`/`Easypaisa:` payload string, so
+scanning it does not pre-fill an amount in the payer's app. If you want a
+scannable payment payload instead of a picture of your QR, say so — it is a
+small change to store the raw string and render it client-side.
