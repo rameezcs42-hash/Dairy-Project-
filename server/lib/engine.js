@@ -112,9 +112,20 @@ async function change(repo,actor,type,data,requestId,now=Date.now()) {
   return transaction(repo,async u=>{
     const rid=actor.id+"."+requestId;
     const done=await u.get("command",rid);
-    if(done){requireThat(done.body.type===type,"Request ID pehle use ho chuki hai.",409);return done.body.result;}
+    if(done){
+      requireThat(done.body.type===type,"Request ID pehle use ho chuki hai.",409);
+      // A claim from a request that is still running has no result yet.
+      requireThat(done.body.state!=="claimed","Yeh request abhi chal rahi hai. Dobara koshish karein.",409);
+      return done.body.result;
+    }
+    // Claim the request id *before* doing the work. Two taps that arrive
+    // together both read an empty command slot above; whichever commits first
+    // wins the claim, and the loser is retried into the branch above instead of
+    // running the mutation twice. Without this a double-tap on "book" created
+    // two trips.
+    await u.put(item("command",rid,{type,state:"claimed",result:null},{p:actor.id,t:now}));
     const result=await mutate(u,actor,type,data,now);
-    await u.put(item("command",rid,{type,result},{p:actor.id,t:now}));
+    await u.put(item("command",rid,{type,state:"done",result},{p:actor.id,t:now}));
     return result;
   });
 }

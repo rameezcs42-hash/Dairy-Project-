@@ -187,8 +187,21 @@ async function deleteAccount(req, res) {
     drop: trip.passenger === id ? "—" : trip.drop,
   });
 
-  const mine = (await store.list("trip", { p: id }, 1000)).map((r) => r.body);
-  const theirs = (await store.list("trip", { q: id }, 1000)).map((r) => r.body);
+  const mine = await store.list("trip", { p: id }, 1000);
+  const theirs = await store.list("trip", { q: id }, 1000);
+  const profileRow = await store.get("profile", id);
+  const walletRow = await store.get("wallet", id);
+
+  // The commit contract requires the rows this mutation read, so a concurrent
+  // write to the same record is detected instead of silently overwritten. Pass
+  // every row we are about to change, plus the ones we only read.
+  const reads = [];
+  const addRead = (row) => { if (row) reads.push({ kind: row.kind, id: row.id, row }); };
+  addRead(profileRow);
+  addRead(walletRow);
+  for (const row of mine) addRead(row);
+  for (const row of theirs) if (!mine.some((m) => m.id === row.id)) addRead(row);
+
   const writes = [
     engine.profileEntry(id, {
       name: "Deleted user", phone: "", role: "passenger",
@@ -196,16 +209,17 @@ async function deleteAccount(req, res) {
       payMode: "commission", planUntil: 0, deletedAt: now,
     }, now),
   ];
-  for (const trip of mine) writes.push(engine.tripEntry(scrub(trip)));
+  for (const row of mine) writes.push(engine.tripEntry(scrub(row.body)));
   // Trips where this user was the driver keep their history but drop the contact.
-  for (const trip of theirs) {
+  for (const row of theirs) {
+    if (mine.some((m) => m.id === row.id)) continue;
     writes.push(engine.tripEntry({
-      ...trip,
-      driverContact: trip.driver === id ? null : trip.driverContact,
+      ...row.body,
+      driverContact: row.body.driver === id ? null : row.body.driverContact,
     }));
   }
   writes.push(engine.walletEntry(id, engine.emptyWallet(), now));
-  await store.commit([], writes);
+  await store.commit(reads, writes);
   await store.dropUserSessions(id);
   json(res, 200, { ok: true });
 }

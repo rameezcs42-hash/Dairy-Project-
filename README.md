@@ -224,6 +224,21 @@ State is lost if the activity is recreated while the picker is open (no
 `onSaveInstanceState` for the pending callback). Rare, and the user just picks
 the image again.
 
+## Deploying to a VPS (recommended for real users)
+
+`VPS_GUIDE.md` covers buying, de-risking and running a Pakistani/Asian VPS from a
+**phone**: which providers, why Singapore or India rather than Germany (60 ms vs
+140 ms), Termius instead of a laptop, and one deploy command:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/rameezcs42-hash/Dairy-Project-/main/server/deploy.sh -o deploy.sh
+DOMAIN=api.sawarisindh.pk bash deploy.sh
+```
+
+`server/deploy.sh` installs Node 22, clones the repo, runs the service under
+systemd as `www-data`, puts Caddy in front for automatic HTTPS, opens the
+firewall, and refuses to finish until `/api/health` answers. Safe to re-run.
+
 ## Deploying to Render
 
 `RENDER_GUIDE.md` has the honest maths on whether Render's free tier can carry

@@ -102,19 +102,47 @@ export class SqliteStore {
   // two devices cannot quietly overwrite each other. Rev mismatch => Race.
   commit(reads, writes) {
     if (!writes.length) return;
-    const { Race } = require_race();
     this.db.exec("BEGIN IMMEDIATE");
     try {
+      // Remember which rows the engine actually saw, and at what revision. A
+      // row it read as absent is an insert; if one appeared since, that is a
+      // conflict. Reading inside BEGIN IMMEDIATE is safe because the write lock
+      // is held for the whole commit.
+      const seen = new Map();
       for (const read of reads) {
-        const live = this.get(read.kind, read.id);
-        if ((live?.rev ?? 0) !== (read.row?.rev ?? 0)) throw new Race();
+        const current = this.get(read.kind, read.id);
+        const readRev = read.row?.rev ?? 0;
+        if (current) {
+          if (current.rev !== readRev) throw conflict();
+          seen.set(read.kind + "|" + read.id, { exists: true, rev: current.rev });
+        } else {
+          if (readRev !== 0) throw conflict();
+          seen.set(read.kind + "|" + read.id, { exists: false, rev: 0 });
+        }
       }
       for (const row of writes) {
+        const state = seen.get(row.kind + "|" + row.id);
         const current = this.get(row.kind, row.id);
-        const ok = this.writeStmt.run(
-          row.kind, row.id, row.p ?? "", row.q ?? "", row.s ?? "",
-          row.t ?? 0, JSON.stringify(row.body), current?.rev ?? 0);
-        if (!ok.changes) throw new Race();
+        if (state?.exists) {
+          if (!current) throw conflict();            // deleted underneath us
+          const ok = this.writeStmt.run(
+            row.kind, row.id, row.p ?? "", row.q ?? "", row.s ?? "",
+            row.t ?? 0, JSON.stringify(row.body), state.rev);
+          if (!ok.changes) throw conflict();
+        } else if (state) {
+          // Read as absent, so this must be the first writer.
+          this.db.prepare(
+            `INSERT INTO records (kind,id,p,q,s,t,rev,body) VALUES (?,?,?,?,?,?,1,?)`
+          ).run(row.kind, row.id, row.p ?? "", row.q ?? "", row.s ?? "",
+                row.t ?? 0, JSON.stringify(row.body));
+        } else {
+          // Never read: still needs to not clash with an existing row.
+          if (current) throw conflict();
+          this.db.prepare(
+            `INSERT INTO records (kind,id,p,q,s,t,rev,body) VALUES (?,?,?,?,?,?,1,?)`
+          ).run(row.kind, row.id, row.p ?? "", row.q ?? "", row.s ?? "",
+                row.t ?? 0, JSON.stringify(row.body));
+        }
       }
       this.db.exec("COMMIT");
     } catch (error) {
@@ -242,14 +270,24 @@ export class PgStore {
 
   async commit(reads, writes) {
     if (!writes.length) return;
-    const { Race } = require_race();
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
+      // Remember, per read row, what revision is on disk *and* whether the
+      // engine actually saw a row. A read that returned null (a new command id,
+      // a new trip id) is an insert on write - it must not take the UPDATE path.
+      const seen = new Map();
       for (const read of reads) {
         const { rows } = await client.query(
           "SELECT rev FROM records WHERE kind=$1 AND id=$2", [read.kind, read.id]);
-        if ((rows[0] ? Number(rows[0].rev) : 0) !== (read.row?.rev ?? 0)) throw new Race();
+        const readRev = read.row?.rev ?? 0;
+        if (rows[0]) {
+          if (Number(rows[0].rev) !== readRev) throw conflict();
+          seen.set(read.kind + "|" + read.id, { exists: true, rev: Number(rows[0].rev) });
+        } else {
+          if (readRev !== 0) throw conflict();      // expected a row that is gone
+          seen.set(read.kind + "|" + read.id, { exists: false, rev: 0 });
+        }
       }
       for (const row of writes) {
         // One statement, not a read-then-write: the revision is checked and
@@ -260,18 +298,36 @@ export class PgStore {
         // revision. The revision it actually checked is on the row it *read*,
         // which commit() already verified above. Matching on the stored rev is
         // therefore enough: the loop over `reads` is what detects staleness.
-        const res = await client.query(
-          `UPDATE records SET p=$3, q=$4, s=$5, t=$6, rev=rev+1, body=$7
-             WHERE kind=$1 AND id=$2`,
-          [row.kind, row.id, row.p ?? "", row.q ?? "", row.s ?? "",
-           row.t ?? 0, JSON.stringify(row.body)]);
-        if (res.rowCount) continue;
-        const ins = await client.query(
-          `INSERT INTO records (kind,id,p,q,s,t,rev,body)
-           VALUES ($1,$2,$3,$4,$5,$6,1,$7) ON CONFLICT DO NOTHING`,
-          [row.kind, row.id, row.p ?? "", row.q ?? "", row.s ?? "",
-           row.t ?? 0, JSON.stringify(row.body)]);
-        if (!ins.rowCount) throw new Race();
+        // Conflict detection for writes the engine never read.
+        //
+        // `writes` carry no revision (the engine builds a fresh object), so the
+        // row must be matched on what the commit *read*. That is checked in the
+        // loop above. What is still missing is the insert case: two taps that
+        // both saw an empty command slot would both insert. ON CONFLICT with no
+        // UPDATE target makes the second insert a no-op, and a zero rowCount
+        // then raises Race - which transaction() retries into the `done` branch.
+        //
+        // `readRevs` is populated by the reads loop below in commit(); rows the
+        // engine never read have no entry, so they must not already exist.
+        const state = seen.get(row.kind + "|" + row.id);
+        if (state?.exists) {
+          const res = await client.query(
+            `UPDATE records SET p=$3, q=$4, s=$5, t=$6, rev=rev+1, body=$7
+               WHERE kind=$1 AND id=$2 AND rev=$8`,
+            [row.kind, row.id, row.p ?? "", row.q ?? "", row.s ?? "",
+             row.t ?? 0, JSON.stringify(row.body), state.rev]);
+          if (!res.rowCount) throw conflict();
+        } else {
+          // The engine read this row as absent, or never read it at all. Either
+          // way this is an insert; if a row appeared in the meantime the INSERT
+          // clashes and raises Race.
+          const ins = await client.query(
+            `INSERT INTO records (kind,id,p,q,s,t,rev,body)
+             VALUES ($1,$2,$3,$4,$5,$6,1,$7) ON CONFLICT DO NOTHING`,
+            [row.kind, row.id, row.p ?? "", row.q ?? "", row.s ?? "",
+             row.t ?? 0, JSON.stringify(row.body)]);
+          if (!ins.rowCount) throw conflict();
+        }
       }
       await client.query("COMMIT");
     } catch (error) {
@@ -323,3 +379,10 @@ function require_race() {
   return raceCache;
 }
 export function installRace(Race) { raceCache = { Race }; }
+
+// Both stores must throw the *engine's* Race class. The engine's retry loop
+// checks `e instanceof Race` against its own copy, so a distinct class here
+// would be swallowed as a 500 instead of retried.
+function conflict() {
+  return new (require_race().Race)();
+}
