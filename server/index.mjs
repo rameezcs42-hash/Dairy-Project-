@@ -324,6 +324,24 @@ async function routes(req, res, url) {
     return json(res, 200, { ok: true, cities: engine.CITIES });
   }
 
+  // The app itself ships inside the APK. Serving the same file from /app lets a
+  // desktop browser open it - practice mode only needs IndexedDB, so the whole
+  // prototype runs without an install or even this server's API.
+  if (req.method === "GET" && (url.pathname === "/app" || url.pathname === "/app/")) {
+    try {
+      const raw = await readFile(join(here, "..", "app", "src", "main", "assets", "start.html"), "utf8");
+      // The APK points at the public host. In a browser preview that host is
+      // unreachable, so point it at whoever served this page - the API lives on
+      // the same origin here. The edited file on disk is untouched: this is a
+      // per-request substitution, and the APK build still gets the real origin.
+      const data = Buffer.from(raw.replace(
+        'const LIVE_ORIGIN = "https://api.sawarisindh.pk";',
+        'const LIVE_ORIGIN = "";'), "utf8");
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Content-Length": data.length });
+      return res.end(data);
+    } catch { /* fall through to the 404 from static serving */ }
+  }
+
   // Static files: the landing page and the APK live here, so one host serves
   // everything an invited user needs.
   if (req.method === "GET" && !url.pathname.startsWith("/api/")) return serveStatic(req, res, url);
