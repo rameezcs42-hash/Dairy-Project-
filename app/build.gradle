@@ -20,8 +20,27 @@ android {
         applicationId 'pk.raahi.sindh.rides'
         minSdk 26
         targetSdk 36
-        versionCode 4
-        versionName '1.3'
+        versionCode 5
+        versionName '1.4'
+
+        // Backend the app talks to. Override per build:
+        //   ./gradlew assembleRelease -PapiOrigin=https://staging.example.pk
+        // gradle.properties can also set apiOrigin for a local dev build.
+        def origin = (project.findProperty('apiOrigin') ?: 'https://api.sawarisindh.pk')
+        buildConfigField 'String', 'API_ORIGIN', '"' + origin + '"'
+
+        // The page ships inside the APK and reads its own copy of the origin at
+        // runtime, so the Java constant and LIVE_ORIGIN in start.html must never
+        // drift apart. Point them at different servers and riders silently talk
+        // to the wrong backend, so the build fails here instead.
+        def pageSource = new File(project(':app').projectDir, 'src/main/assets/start.html').getText('UTF-8')
+        def match = pageSource =~ /const LIVE_ORIGIN = "([^"]+)"/
+        def pageOrigin = match.find() ? match.group(1) : ''
+        if (pageOrigin != origin) {
+            throw new GradleException(
+                "start.html LIVE_ORIGIN (" + pageOrigin + ") does not match apiOrigin (" + origin + "). " +
+                "Update both, or pass -PapiOrigin=" + pageOrigin + " to match the page.")
+        }
     }
 
     signingConfigs {
@@ -37,13 +56,25 @@ android {
     }
 
     buildTypes {
+        // WebView debugging on a debug build lets Chrome's inspector attach to
+        // the app over adb. It must stay off in release: an inspector can read
+        // the session token out of localStorage.
+        debug {
+            buildConfigField 'boolean', 'WEBVIEW_DEBUG', 'true'
+            minifyEnabled false
+        }
+
         release {
             if (hasSigning) signingConfig signingConfigs.release
+            buildConfigField 'boolean', 'WEBVIEW_DEBUG', 'false'
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
+    }
 
+    buildFeatures {
+        buildConfig true
     }
 
     compileOptions {

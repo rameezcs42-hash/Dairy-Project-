@@ -40,7 +40,7 @@ await wait(800);
 ok(txt().includes("Shehar se shehar"), "welcome screen renders on file://");
 
 // enter practice as passenger
-click([...w.document.querySelectorAll("button")].find(b => b.textContent.trim() === "Practice mode kholein"));
+click([...w.document.querySelectorAll("button")].find(b => b.dataset.action === "practice"));
 await wait(700);
 ok(txt().includes("Safar book karein"), "practice mode opens (IndexedDB fallback works)");
 

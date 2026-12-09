@@ -35,6 +35,12 @@ public final class MainActivity extends Activity {
         settings.setAllowUniversalAccessFromFileURLs(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setUserAgentString(settings.getUserAgentString().concat(" RaahiAndroid/1"));
+        // Only the debug build gets an inspector, and only if the platform
+        // allows it. A release build leaves this off so the session token in
+        // localStorage cannot be read over adb.
+        if (BuildConfig.WEBVIEW_DEBUG) {
+            WebView.setWebContentsDebuggingEnabled(true);
+        }
         web.setWebViewClient(new RideClient());
         setContentView(web);
         web.loadUrl("file:///android_asset/start.html");

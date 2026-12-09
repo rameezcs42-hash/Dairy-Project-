@@ -1,0 +1,315 @@
+// GENERATED FILE - do not edit.
+// Source: app/src/main/assets/start.html (engine block)
+// Regenerate: npm run sync-engine
+//
+// This is the same code the Android app runs in practice mode, so a booking
+// validated on a phone is validated identically here.
+
+const CITIES = ["Karachi","Thatta","Makli","Hyderabad"];
+// The original pilot stored Makli under this spelling. Keep older bookings readable.
+const LEGACY_MAKLI = "Matli";
+function cityName(value) { return value===LEGACY_MAKLI?"Makli":value; }
+function tripCities(r) { return {...r,from:cityName(r.from),to:cityName(r.to)}; }
+const RUPEE = 100;
+const HOUR = 3600000;
+const DAY = 86400000;
+const DEFAULT_SETTINGS = { rate:800, payment:"", dayRate:50000, qr:"" };
+// Settings written by older versions may miss the newer keys.
+function settingsOf(s){return {...DEFAULT_SETTINGS,...(s||{})};}
+const SLOT = "settings";
+class PilotError extends Error {
+  constructor(message, status=400) { super(message); this.status=status; }
+}
+class Race extends Error {}
+function requireThat(ok, message, status) { if (!ok) throw new PilotError(message,status); }
+function label(value, min, max, title) {
+  const v=typeof value==="string"?value.trim():"";
+  requireThat(v.length>=min && v.length<=max, title+" theek se likhein."); return v;
+}
+function money(input) {
+  const text=String(input??"").trim();
+  requireThat(/^\d{1,6}(\.\d{1,2})?$/.test(text) && Number(text)>0,"Raqam rupay mein likhein.");
+  return Math.round(Number(text)*RUPEE);
+}
+function moneyFee(fare,rate) { return Math.floor((fare*rate+5000)/10000); }
+// QR codes are accepted as raw base64/data URLs. Reject javascript:/http(s)
+// payloads so a pasted string can never execute markup in the WebView.
+function normaliseQr(raw){
+  const v=String(raw??"").trim();
+  if(!v)return "";
+  requireThat(v.length<=20000,"QR image bohat bari hai (20,000 characters se kam).");
+  if(/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=\s]+$/i.test(v))return v;
+  requireThat(/^[A-Za-z0-9+/=\s]+$/.test(v),"QR sirf base64 image ya data URL ho sakta hai.");
+  return v;
+}
+function phoneNumber(raw) {
+  const v=String(raw??"").replace(/[\s()-]/g,"").replace(/^\+92/,"0").replace(/^923/,"03");
+  requireThat(/^03\d{9}$/.test(v),"Mobile number 03 se shuru hona chahiye aur 11 digits ka ho."); return v;
+}
+function randomText(length) {
+  const chars="23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+  return Array.from(crypto.getRandomValues(new Uint8Array(length)),n=>chars[n%32]).join("");
+}
+function newID() { return randomText(18); }
+function newPin() { return String(crypto.getRandomValues(new Uint32Array(1))[0]%10000).padStart(4,"0"); }
+function item(kind,id,body,idx={}) { return {kind,id,p:"",q:"",s:"",t:0,...idx,body}; }
+function key(kind,id) { return kind+"|"+id; }
+function snip(name) { return name.split(/\s/)[0]; }
+class WorkUnit {
+  constructor(repo){this.repo=repo;this.reads=new Map();this.writes=new Map();}
+  async get(kind,id) {
+    const k=key(kind,id);
+    if(this.writes.has(k))return this.writes.get(k);
+    if(!this.reads.has(k))this.reads.set(k,{kind,id,row:await this.repo.get(kind,id)});
+    return this.reads.get(k).row;
+  }
+  async put(row) {
+    await this.get(row.kind,row.id);
+    this.writes.set(key(row.kind,row.id),row);
+  }
+  async commit(){await this.repo.commit([...this.reads.values()], [...this.writes.values()]);}
+}
+async function transaction(repo, action) {
+  for(let attempt=0;attempt<4;attempt++) {
+    const unit=new WorkUnit(repo);
+    try {const answer=await action(unit); await unit.commit(); return answer;}
+    catch(e){if(!(e instanceof Race))throw e;}
+  }
+  throw new PilotError("Is booking mein abhi tabdeeli hui hai. Refresh karke dobara dekhein.",409);
+}
+function value(row, message="Record nahin mila.") {requireThat(row,message,404);return row.body;}
+function walletEntry(id,w,t) {return item("wallet",id,w,{p:id,t});}
+function profileEntry(id,u,t) {return item("profile",id,u,{s:u.driverState,t});}
+function tripEntry(r) {return item("trip",r.id,tripCities(r),{p:r.passenger,q:r.driver||"",s:r.status,t:r.when});}
+function emptyWallet(){return {balance:0,held:0,slots:{},active:""};}
+function payModeOf(p){return p&&p.payMode==="day"?"day":"commission";}
+function planActive(p,now){return payModeOf(p)==="day"&&(p&&p.planUntil||0)>now;}
+function planLeft(p,now){return planActive(p,now)?p.planUntil-now:0;}
+// Commission drivers pay per ride. Per-day drivers pay nothing extra while their
+// 24 hour plan is live; null means the plan lapsed and quoting must be blocked.
+function feeFor(p,fare,rate,now){
+  if(payModeOf(p)==="day"){
+    requireThat(planActive(p,now),"Per-day plan khatam hai. Wallet mein naya plan khareedein.",402);
+    return 0;
+  }
+  return moneyFee(fare,rate);
+}
+function checkDriver(u) {requireThat(u.driverState==="approved","Driver approval zaroori hai.",403);}
+function checkAdmin(actor){requireThat(actor.admin,"Sirf operator yeh kaam kar sakta hai.",403);}
+function openNow(trip,now){return trip.status==="open" && trip.expires>now;}
+function requireOpen(trip,now){requireThat(openNow(trip,now),"Yeh request ab available nahin hai.",409);}
+function contact(u) {return {name:u.name,phone:u.phone,car:u.car||"",plate:u.plate||""};}
+function cleanTrip(r,viewer) {
+  const own=r.passenger===viewer, assigned=r.driver===viewer;
+  const result={id:r.id,from:cityName(r.from),to:cityName(r.to),when:r.when,instant:r.instant,expires:r.expires,offer:r.offer,rate:r.rate,status:r.status};
+  if(own||assigned)Object.assign(result,{pickup:r.pickup,drop:r.drop,fare:r.fare,fee:r.fee,duration:r.duration,
+    counterparty:own?r.driverContact:r.passengerContact});
+  if(own&&r.status==="booked")result.pin=r.pin;
+  return result;
+}
+async function change(repo,actor,type,data,requestId,now=Date.now()) {
+  requireThat(/^[a-zA-Z0-9-]{12,70}$/.test(requestId),"Request ID missing.");
+  return transaction(repo,async u=>{
+    const rid=actor.id+"."+requestId;
+    const done=await u.get("command",rid);
+    if(done){requireThat(done.body.type===type,"Request ID pehle use ho chuki hai.",409);return done.body.result;}
+    const result=await mutate(u,actor,type,data,now);
+    await u.put(item("command",rid,{type,result},{p:actor.id,t:now}));
+    return result;
+  });
+}
+async function mutate(u,actor,type,d,now) {
+  const aid=actor.id, profile=(await u.get("profile",aid))?.body;
+  if(type==="profile") {
+    const name=label(d.name,2,55,"Naam"),phone=phoneNumber(d.phone);
+    const base=profile||{driverState:"none",car:"",plate:"",payMode:"commission",planUntil:0};
+    const updated={...base,name,phone};
+    await u.put(profileEntry(aid,updated,now));return {};
+  }
+  requireThat(profile,"Pehle apna profile banayein.",403);
+  const settings=settingsOf((await u.get("config",SLOT))?.body);
+  if(type==="driverApply"){
+    requireThat(["none","rejected"].includes(profile.driverState),"Driver application pehle se maujood hai.",409);
+    const car=label(d.car,2,55,"Gaari ka model"),plate=label(d.plate,3,20,"Number plate").toUpperCase();
+    await u.put(profileEntry(aid,{...profile,car,plate,driverState:"pending"},now));return {};
+  }
+  if(type==="driverReview"){
+    checkAdmin(actor);requireThat(d.yes===true||d.yes===false,"Faisla select karein.");
+    const usr=value(await u.get("profile",d.id));
+    requireThat(usr.driverState==="pending","Yeh application review ho chuki hai.",409);
+    await u.put(profileEntry(d.id,{...usr,driverState:d.yes?"approved":"rejected"},now));return {};
+  }
+  if(type==="settings"){
+    checkAdmin(actor);const rate=Math.round(Number(d.percent)*100);
+    requireThat(String(d.percent).trim()!==""&&Number.isFinite(rate)&&rate>=0&&rate<=10000,"Fee 0 se 100 percent tak honi chahiye.");
+    const payment=label(d.payment||"",0,260,"Top-up ki hidayaat");
+    // Per-day rate is optional so older settings forms keep working.
+    const dayRate=d.dayRate===undefined?settings.dayRate:money(d.dayRate);
+    const qr=normaliseQr(d.qr===undefined?settings.qr:d.qr);
+    await u.put(item("config",SLOT,{rate,payment,dayRate,qr}));return {};
+  }
+  if(type==="topup"){
+    checkDriver(profile);const amt=money(d.amount);
+    const ref=label(d.reference,4,64,"Payment reference").toUpperCase().replace(/\s+/g," ");
+    const id=aid+"."+ref;
+    const prior=await u.get("topup",id);
+    requireThat(!prior||prior.s==="rejected","Yeh reference pehle submit ho chuka hai.",409);
+    // plan:"day" buys 24 hours of commission-free access at the admin's rate.
+    const plan=d.plan==="day"?"day":"wallet";
+    if(plan==="day"){
+      requireThat(amt===settingsOf(settings).dayRate,"Per-day plan ki raqam Rs "+(settingsOf(settings).dayRate/100)+" honi chahiye.",400);
+    }
+    await u.put(item("topup",id,{driver:aid,name:profile.name,amount:amt,reference:ref,plan,status:"pending"},
+      {p:aid,s:"pending",t:now}));return {};
+  }
+  if(type==="topupReview"){
+    checkAdmin(actor);requireThat(d.yes===true||d.yes===false,"Faisla select karein.");
+    const row=await u.get("topup",d.id), t=value(row);
+    requireThat(t.status==="pending","Yeh payment review ho chuki hai.",409);
+    if(d.yes){
+      requireThat(!await u.get("paidref",t.reference),"Is reference ka credit pehle ho chuka hai.",409);
+      const w=(await u.get("wallet",t.driver))?.body||emptyWallet();
+      const driverProfile=(await u.get("profile",t.driver))?.body||{};
+      if(t.plan==="day"){
+        // Extending an unexpired plan stacks from its current expiry.
+        const until=Math.max(now,driverProfile.planUntil||0)+DAY;
+        await u.put(profileEntry(t.driver,{...driverProfile,payMode:"day",planUntil:until},now));
+        await u.put(item("ledger","plan."+d.id,{amount:0,label:"Per-day plan",detail:t.reference+" · "+DAY/3600000+"h"},{p:t.driver,t:now}));
+      }else{
+        await u.put(walletEntry(t.driver,{...w,balance:w.balance+t.amount},now));
+        await u.put(item("ledger","credit."+d.id,{amount:t.amount,label:"Top-up",detail:t.reference},{p:t.driver,t:now}));
+      }
+      await u.put(item("paidref",t.reference,{topup:d.id},{t:now}));
+    }
+    const status=d.yes?"approved":"rejected";
+    await u.put({...row,s:status,body:{...t,status}});return {};
+  }
+  if(type==="payMode"){
+    checkDriver(profile);
+    const mode=d.mode==="day"?"day":"commission";
+    requireThat(mode!=="day"||payModeOf(profile)==="day","Pehle per-day plan khareedein.",400);
+    await u.put(profileEntry(aid,{...profile,payMode:mode},now));return {};
+  }
+  if(type==="book"){
+    const from=cityName(d.from),to=cityName(d.to);
+    requireThat(CITIES.includes(from)&&CITIES.includes(to)&&from!==to,"Do alag shehar select karein.");
+    const instant=d.mode==="now";requireThat(instant||d.mode==="later","Booking ka waqt select karein.");
+    const when=instant?now:Number(d.when);
+    requireThat(Number.isSafeInteger(when)&&(instant||when>now)&&when<8640000000000000,"Aage ki tareekh aur waqt select karein.");
+    const id=newID();
+    const trip={id,passenger:aid,passengerContact:contact(profile),driver:"",driverContact:null,from,to,
+      pickup:label(d.pickup,2,120,"Pickup jagah"),drop:label(d.drop,2,120,"Drop jagah"),instant,when,
+      expires:instant?now+2*HOUR:when+15*60000,offer:money(d.fare),rate:settings.rate,status:"open",fare:null,fee:null};
+    await u.put(tripEntry(trip));return {id};
+  }
+  const row=await u.get("trip",String(d.trip||"")),trip=tripCities(value(row,"Booking nahin mili."));
+  if(type==="offer"){
+    checkDriver(profile);requireOpen(trip,now);
+    requireThat(trip.passenger!==aid,"Apni booking par offer nahin bhej sakte.");
+    const fare=money(d.fare),fee=feeFor(profile,fare,trip.rate,now);
+    const duration=Number(d.duration??180);
+    requireThat(Number.isSafeInteger(duration)&&duration>0&&duration<=1440,"Safar ka andaza 1 se 1440 minute mein likhein.");
+    const w=(await u.get("wallet",aid))?.body||emptyWallet();
+    requireThat(fee===0||w.balance-w.held>=fee,"Wallet mein platform fee ke liye balance kam hai.",409);
+    const id=trip.id+"."+aid;
+    await u.put(item("offer",id,{driver:aid,name:profile.name,car:profile.car,plate:profile.plate,fare,duration},{p:trip.id,q:aid,t:now}));
+    return {};
+  }
+  if(type==="select"){
+    requireThat(trip.passenger===aid,"Yeh aapki booking nahin hai.",403);requireOpen(trip,now);
+    const offer=value(await u.get("offer",trip.id+"."+d.driver),"Offer nahin mila.");
+    const driver=value(await u.get("profile",offer.driver));checkDriver(driver);
+    const w=(await u.get("wallet",offer.driver))?.body||emptyWallet();
+    const fee=feeFor(driver,offer.fare,trip.rate,now);
+    requireThat(fee===0||w.balance-w.held>=fee,"Driver ka available balance kam hai. Doosra offer select karein.",409);
+    const start=trip.instant?Math.max(now,trip.when):trip.when, end=start+(offer.duration||180)*60000;
+    const overlaps=Object.values(w.slots).some(slot=>{
+      const a=typeof slot==="number"?slot:slot.start, b=typeof slot==="number"?slot+180*60000:slot.end;
+      return start<b && a<end;
+    });
+    requireThat(!overlaps&&(!trip.instant||!w.active),"Driver is waqt doosri ride par booked hai.",409);
+    await u.put(walletEntry(offer.driver,{...w,held:w.held+fee,slots:{...w.slots,[trip.id]:{start,end}}},now));
+    await u.put(tripEntry({...trip,driver:offer.driver,driverContact:contact(driver),fare:offer.fare,fee,duration:offer.duration||180,status:"booked",pin:newPin(),attempts:0}));
+    return {};
+  }
+  const passenger=trip.passenger===aid,driver=trip.driver===aid;
+  requireThat(passenger||driver,"Yeh aapki booking nahin hai.",403);
+  if(type==="cancel"){
+    requireThat(["open","booked"].includes(trip.status),"Is marhalay par cancel nahin ho sakti.",409);
+    if(trip.driver){
+      const w=value(await u.get("wallet",trip.driver));
+      const slots={...w.slots};delete slots[trip.id];
+      await u.put(walletEntry(trip.driver,{...w,held:Math.max(0,w.held-trip.fee),slots},now));
+    }
+    await u.put(tripEntry({...trip,status:"cancelled",pin:null}));return {};
+  }
+  requireThat(driver,"Yeh action assigned driver ka hai.",403);
+  const w=value(await u.get("wallet",aid));
+  if(type==="start"){
+    requireThat(trip.status==="booked","Ride booked honi chahiye.",409);
+    requireThat(!w.active,"Pehle apni current ride complete karein.",409);
+    requireThat(now>=trip.when-30*60000,"Pickup se 30 minute pehle ride shuru kar sakte hain.",409);
+    requireThat(!trip.lockedUntil||now>=trip.lockedUntil,"PIN ke liye paanch minute baad dobara koshish karein.",429);
+    if(String(d.pin)!==trip.pin){
+      const attempts=(trip.attempts||0)+1;
+      await u.put(tripEntry({...trip,attempts:attempts%5,lockedUntil:attempts%5===0?now+300000:0}));
+      return {notice:"Pickup PIN ghalat hai."};
+    }
+    await u.put(walletEntry(aid,{...w,active:trip.id},now));
+    await u.put(tripEntry({...trip,status:"underway",pin:null}));return {};
+  }
+  if(type==="finish"){
+    requireThat(trip.status==="underway"&&w.active===trip.id,"Ride pehle shuru honi chahiye.",409);
+    const slots={...w.slots};delete slots[trip.id];
+    if(trip.fee>0){
+      await u.put(walletEntry(aid,{...w,balance:w.balance-trip.fee,held:w.held-trip.fee,slots,active:""},now));
+      await u.put(item("ledger","fee."+trip.id,{amount:-trip.fee,label:"Platform fee",detail:trip.from+" → "+trip.to},{p:aid,s:"fee",t:now}));
+    }else{
+      await u.put(walletEntry(aid,{...w,slots,active:""},now));
+    }
+    const stats=(await u.get("config","income"))?.body||{revenue:0,completed:0};
+    await u.put(item("config","income",{revenue:stats.revenue+(trip.fee||0),completed:stats.completed+1}));
+    await u.put(tripEntry({...trip,status:"completed",finished:now}));return {};
+  }
+  throw new PilotError("Action samajh nahin aaya.");
+}
+async function dashboard(repo,actor,now=Date.now(),route={}){
+  const aid=actor.id;
+  const [pr,setting]=await Promise.all([repo.get("profile",aid),repo.get("config",SLOT)]);
+  const me=pr?.body??null;
+  const settings=settingsOf(setting?.body);
+  const state={me,admin:actor.admin,settings,now};
+  if(!me)return state;
+  const driver=me.driverState==="approved";
+  const [my,assigned,open,wl,ledger,topups,pending,applications,stats,driverOffers]=await Promise.all([
+    repo.list("trip",{p:aid},120),driver?repo.list("trip",{q:aid},120):[],
+    driver?repo.list("trip",{s:"open",excludeOwner:aid,activeAt:now,from:cityName(route.from),to:cityName(route.to)},160,true):[],
+    driver?repo.get("wallet",aid):null,driver?repo.list("ledger",{p:aid},80):[],
+    driver?repo.list("topup",{p:aid},60):[],
+    actor.admin?repo.list("topup",{s:"pending"},100):[],actor.admin?repo.list("profile",{s:"pending"},100):[],
+    actor.admin?repo.get("config","income"):null,driver?repo.list("offer",{q:aid},160):[]]);
+  // Each role sees exact locations and contact details only for its own matched trips.
+  state.my=my.map(r=>cleanTrip(r.body,aid));
+  state.assigned=assigned.map(r=>cleanTrip(r.body,aid));
+  const ownQuotes=new Map(driverOffers.map(o=>[o.p,o.body.fare]));
+  state.open=open.filter(r=>r.p!==aid&&openNow(r.body,now)).map(r=>({...cleanTrip(r.body,aid),myQuote:ownQuotes.get(r.id)||null}));
+  state.wallet=wl?.body||emptyWallet();
+  state.ledger=ledger.map(r=>({...r.body,time:r.t,detail:r.s==="fee"?r.body.detail.split(" → ").map(cityName).join(" → "):r.body.detail}));
+  state.topups=topups.map(r=>({...r.body,time:r.t}));
+  state.pending=pending.map(r=>({...r.body,id:r.id}));
+  state.applications=applications.map(r=>({...r.body,id:r.id}));
+  state.stats=stats?.body||{revenue:0,completed:0};
+  // Resolved payment plan: the UI never computes expiry itself.
+  state.plan={mode:payModeOf(me),until:me.planUntil||0,left:planLeft(me,now),active:planActive(me,now),dayRate:settings.dayRate};
+  return state;
+}
+async function offersFor(repo,actor,id){
+  const trip=value(await repo.get("trip",id));
+  requireThat(trip.passenger===actor.id,"Yeh aapki booking nahin hai.",403);
+  const offers=await repo.list("offer",{p:id},100);
+  return offers.map(r=>r.body).sort((a,b)=>a.fare-b.fare);
+}
+
+export {
+  CITIES, SLOT, HOUR, DAY, RUPEE, DEFAULT_SETTINGS, LEGACY_MAKLI, PilotError, Race, settingsOf, cityName, tripCities, requireThat, label, money, moneyFee, phoneNumber, normaliseQr, item, profileEntry, walletEntry, tripEntry, emptyWallet, payModeOf, planActive, planLeft, feeFor, openNow, cleanTrip, dashboard, change, offersFor
+};

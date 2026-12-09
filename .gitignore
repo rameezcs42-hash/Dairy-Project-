@@ -1,29 +1,22 @@
 # Android / Gradle
 .gradle/
 build/
+app/build/
 local.properties
 *.iml
 .idea/
-captures/
-.externalNativeBuild/
-.cxx/
 
-# APK output (built, not committed)
-*.apk
-*.aab
-
-# Signing material - NEVER commit these
+# Signing material - never commit these
 keystore.properties
 *.jks
 *.keystore
 
-# Node tooling used by repo tests
-node_modules/
-package-lock.json
+# Backend runtime data
+server/data/
+server/public/*.apk
 
-# OS
-.DS_Store
-Thumbs.db
-
-# Eyeball-the-UI previews (regenerate with: npm run preview)
+# Test and tool output
 preview/
+node_modules/
+*.log
+.DS_Store

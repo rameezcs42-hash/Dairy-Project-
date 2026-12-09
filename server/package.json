@@ -1,0 +1,13 @@
+{
+  "name": "sawari-sindh-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sawari Sindh backend: phone+PIN accounts and the booking engine",
+  "type": "module",
+  "main": "index.mjs",
+  "engines": { "node": ">=22.5.0" },
+  "scripts": {
+    "start": "node index.mjs",
+    "sync": "node sync-engine.mjs"
+  }
+}

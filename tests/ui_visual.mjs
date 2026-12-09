@@ -33,7 +33,7 @@ console.log("=== Welcome screen ===");
 ok(!!w.document.querySelector(".hero h1"), "hero heading present");
 ok(w.document.querySelectorAll(".route-line span").length === 4, "all 4 cities in the route strip");
 ok(/Shehar se shehar/.test(txt()), "hero copy renders");
-const practiceBtn = [...w.document.querySelectorAll("button")].find(b => b.textContent.trim() === "Practice mode kholein");
+const practiceBtn = [...w.document.querySelectorAll("button")].find(b => b.dataset.action === "practice");
 ok(!!practiceBtn, "practice CTA present on welcome");
 
 click(practiceBtn);

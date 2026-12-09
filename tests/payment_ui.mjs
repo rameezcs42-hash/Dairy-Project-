@@ -35,7 +35,7 @@ function submit(form, data = {}) {
 }
 
 await wait(800);
-click([...w.document.querySelectorAll("button")].find(b => b.textContent.trim() === "Practice mode kholein"));
+click([...w.document.querySelectorAll("button")].find(b => b.dataset.action === "practice"));
 await wait(700);
 ok(txt().includes("Safar book karein"), "practice mode boots with payment module");
 

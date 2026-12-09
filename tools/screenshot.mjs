@@ -45,20 +45,26 @@ function snapshot(name) {
 }
 
 await wait(800);
-snapshot("01-welcome");
+snapshot("01-sign-in");
 
-click([...w.document.querySelectorAll("button")].find(b => b.textContent.trim() === "Practice mode kholein"));
+click([...w.document.querySelectorAll("button")].find(b => b.dataset.auth === "register"));
+await wait(300);
+snapshot("02-create-account");
+
+click([...w.document.querySelectorAll("button")].find(b => b.dataset.auth === "login"));
+await wait(300);
+click([...w.document.querySelectorAll("button")].find(b => b.dataset.action === "practice"));
 await wait(800);
-snapshot("02-booking-form");
+snapshot("03-booking-form");
 
 pick("driver"); await wait(1000);
-snapshot("03-driver-requests");
+snapshot("04-driver-requests");
 
 nav("wallet"); await wait(1000);
-snapshot("04-wallet-plan-qr");
+snapshot("05-wallet-plan-qr");
 
 pick("operator"); await wait(1000);
-snapshot("05-operator-panel");
+snapshot("06-operator-panel");
 
 console.log("\nDone. Open the HTML files in preview/ in any browser.");
 process.exit(0);

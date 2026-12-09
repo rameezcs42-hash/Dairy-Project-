@@ -1,29 +1,56 @@
-# Sawari Sindh Android 1.2
+# Sawari Sindh 1.4
 
-Karachi, Thatta, Makli aur Hyderabad ke darmiyan poori gaari ki booking. Yeh Android Studio project phone app ka source hai. Live bookings, approvals aur wallet isi project se judi hui online service mein save hote hain. Practice mode phone par alag data rakhta hai.
+Karachi, Thatta, Makli aur Hyderabad ke darmiyan poori gaari ki booking. Do hisse:
 
-## Do phones par pehli booking
+- **`app/`** — Android app. Poori UI aur booking engine `app/src/main/assets/start.html`
+  mein hai, isi liye practice mode internet ke bagair chalta hai.
+- **`server/`** — backend: phone + PIN accounts, booking API, landing page, privacy
+  policy aur APK download. Ek Node process, ek SQLite file.
 
-1. Dono phones par APK install karein. Android 8 ya uske baad aur updated Android System WebView istemal karein.
-2. Har shakhs **Live account kholein** se apna ChatGPT account sign in kare. Browser se milne wala pair code apni app mein **Phone link karein** ke zariye daale. Phir naam aur mobile number save kare.
-3. Driver **Driver** tab mein gaari ka model aur number plate submit kare. Operator apne registered owner account mein **Account → Panel kholein** se licence aur gaari check karke approve kare.
-4. Operator panel mein apni top-up payment hidayaat likhe. Driver payment ke baad receipt reference de. Operator asal transfer dekh kar approval de. Live wallet zero se shuru hota hai.
-5. Passenger pickup aur drop shehar, jagah aur kiraya de. **Abhi** ya **Advance booking** select kare. Driver isi route ki request khol kar apna fare aur gaari ke masroof rehne ka andaza bheje.
-6. Passenger offer confirm kare. Pickup par apna chaar digit PIN driver ko de. Ride ke end par passenger agreed cash fare driver ko de aur driver completion confirm kare.
+## Accounts: mobile number + 4 digit PIN
+
+Koi browser step nahin, koi teesri platform ka account nahin. Naya user app khole,
+naam aur mobile likhe, 4 digit PIN chune — bas. PIN scrypt se hash hota hai; paanch
+ghalat koshishon ke baad us number par 15 minute ki rok lagti hai.
+
+Har role ka apna account hota hai: passenger, driver, aur operator. Operator hona
+sirf server ki `OPERATOR_PHONE` setting se mumkin hai — app se koi khud ko admin
+nahin bana sakta.
+
+## Do phones par pehli live booking
+
+1. Server chalayein: `cd server && OPERATOR_PHONE=03xxxxxxxxx node index.mjs`
+2. `app/build.gradle` mein `apiOrigin` server ke URL par set karein (ya
+   `./gradlew assembleRelease -PapiOrigin=https://...`), phir APK build karein.
+3. Dono phones par APK install karein. Har shakhs apna account banaye.
+4. Driver **Driver** tab mein gaari aur number plate likhe. Operator **Account → Panel**
+   se approve kare.
+5. Operator panel mein commission % aur top-up hidayaat likhe.
+6. Passenger booking kare; driver offer bheje; passenger offer confirm kare;
+   pickup par 4 digit PIN driver ko de; ride ke end par cash fare ada ho.
 
 ## Fee ka hisaab
 
-Shuruati platform fee 8% hai. Rs 3,000 fare par Rs 240 confirm booking ke waqt reserve hote hain. Cancel booking par reserve release hota hai. Completion par Rs 240 wallet se kat-te hain aur Rs 2,760 driver ki cash kamai banti hai. Operator fee badal sakta hai. Pehle se bani booking apni purani rate rakhti hai. Driver requests screen khuli ho to 12 second ke waqfe se refresh hoti hai.
+Shuruati platform fee 8%. Rs 3,000 fare par Rs 240 booking confirm hote waqt wallet
+mein hold hota hai, cancel par release, completion par kat jata hai aur Rs 2,760
+driver ki cash kamai banti hai. Operator fee badal sakta hai; pehle se bani booking
+apni purani rate rakhti hai. Driver ki requests screen khuli ho to har 12 second
+refresh hoti hai.
 
-## Android Studio
+## Build
 
-Project folder khol kar Java 17, Android SDK Platform 35 aur Android Gradle Plugin 8.7.3 ke saath sync karein. Gradle 8.9 distribution ka SHA-256 wrapper properties mein diya gaya hai. Linux/macOS par `./gradlew assembleDebug` ya Windows par `gradlew.bat assembleDebug` chalayein. Debug APK app/build/outputs/apk/debug mein milti hai. Release update ke liye owner ki alag signing backup file istemal karein. Gradle wrapper Gradle 8.9 ke Apache-licensed source se build kiya gaya hai.
+Java 17, Android SDK 36, Gradle 8.11.1, AGP 8.9.1. Release signing ke liye
+`keystore.properties` chahiye — dekhein `COMMERCIAL_RELEASE_STEPS.md` B2.
 
-Native activity Android WebView mein bundled welcome aur practice screens chalati hai. HTTPS par live service khulti hai. Sign-in mobile browser mein hota hai. Java files app/src/main/java/pk/raahi/sindh aur bundled practice interface app/src/main/assets/start.html mein hain. Android app sirf internet permission maangti hai. Server par payment references aur driver applications operator review karta hai.
+```bash
+npm test                 # 336 assertions, 10 suites
+npm run sync-engine      # start.html ka engine server/lib/engine.js mein laayein
+npm run api              # backend chala kar http://localhost:3000 kholein
+npm run preview          # preview/ mein screen HTML banayein
+```
 
-Live service aur APK download: https://raahi-sindh-intercity.rameezcs42.chatgpt.site/
-
-Android package 1.2: pk.raahi.sindh.rides. Agar pehla 1.0 preview pehle hi install hai to Sawari Sindh 1.2 apni alag installation banati hai. Version 1.1 ke liye yeh isi package aur signing key ke saath update hai. Wohi live account link karne par online rides aur wallet milte hain. Purane practice records usi preview mein rehte hain.
+`start.html` ka `LIVE_ORIGIN` aur Gradle ka `apiOrigin` ek doosre se match karna
+lazmi hai — build khud rok deta hai agar dono alag hon.
 
 ## WebView compatibility fixes (1.2.1)
 
@@ -197,7 +224,34 @@ State is lost if the activity is recreated while the picker is open (no
 `onSaveInstanceState` for the pending callback). Rare, and the user just picks
 the image again.
 
-## Server: where it lives and how you operate it
+## Backend: it exists now
+
+`server/` is the missing half of the app: phone + PIN accounts, the booking API,
+the landing page and the APK download, all in one Node process over SQLite.
+
+```bash
+cd server && OPERATOR_PHONE=03xxxxxxxxx node index.mjs
+```
+
+The booking rules are **not** reimplemented. `npm run sync-engine` copies the
+engine block out of `start.html` and `server/lib/engine.js` is generated from it,
+so commission maths, wallet holds, the pickup PIN and the trip state machine are
+byte-identical on the phone and on the server. A test fails if they drift.
+
+Accounts are a mobile number plus a 4-digit PIN, scrypt-hashed and throttled after
+five wrong tries. No browser, no third-party sign-in, no account on anyone else's
+platform. See `server/README.md` for routes, environment variables, the VPS
+deploy script, and backups.
+
+Play Store requirements this also closes: in-app account deletion (with session
+revocation and a tombstoned profile), a served privacy policy, and no location,
+contacts, camera or SMS permissions at all.
+
+## Server: the old guide (superseded)
+
+`SERVER_GUIDE.md` was written when the backend did not exist and explained what a
+server is. It is still useful background but its conclusion - "the backend needs
+to be written" - no longer applies.
 
 `SERVER_GUIDE.md` explains, in beginner terms, that the app's **backend code is not
 in this repo** - the UI calls five endpoints (`pair/make`, `pair/redeem`, `state`,
@@ -226,6 +280,16 @@ VPS with 1 TB transfer, e.g. Truehost Cloud VPS 1 at Rs 1,913.54/mo which also
 hosts the backend, landing page, APK download and database in one box.
 
 Voice notes: `audio/voice-note-13..15`.
+
+## What is where
+
+| Path | What it is |
+|---|---|
+| `app/` | the Android app; the whole UI and engine live in `app/src/main/assets/start.html` |
+| `server/` | backend, landing page, privacy policy, deploy script |
+| `tests/` | 336 assertions across 10 suites, `npm test` |
+| `audio/` | Roman Urdu voice notes for every step |
+| `preview/` | generated screen previews, git-ignored |
 
 ## Running a 100-user beta before Play Store
 

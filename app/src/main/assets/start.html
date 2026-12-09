@@ -190,8 +190,6 @@ button.swap:active{background:var(--mint)}
 .loading{padding:28px;text-align:center;color:var(--muted);font-size:.9rem}
 .confirm{padding:14px;background:#fffaf0;border:1px solid #ecd9ae;border-radius:var(--r);
   margin-top:11px;box-shadow:var(--sh-sm)}
-.paircode{font:800 clamp(1.05rem,5vw,1.6rem)/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;
-  letter-spacing:.16em;user-select:all;color:var(--brand);word-break:break-all}
 .fees{font-size:.86rem;color:var(--muted);margin:4px 0 12px;line-height:1.45}
 hr{border:0;border-top:1px solid var(--line2);margin:17px 0}
 
@@ -258,7 +256,11 @@ nav button:active{background:#eef8f2}
 <body><header><div class="bar"><button class="brand" data-go="home" aria-label="Sawari Sindh home"><span class="logo" aria-hidden="true"><i></i><i></i></span>Sawari<span class="brand-sindh">Sindh</span></button><div id="tools"></div></div></header>
 <main id="main" tabindex="-1"><div class="loading">Sawari Sindh khul rahi hai…</div></main>
 <nav id="nav" aria-label="App menu"></nav><div id="notice" role="status" aria-live="polite"></div>
-<script>const LIVE_ORIGIN = "https://raahi-sindh-intercity.rameezcs42.chatgpt.site";
+<script>const LIVE_ORIGIN = "https://api.sawarisindh.pk";
+// The APK is served by the same host, so one link gives a rider everything.
+// Must match versionName in app/build.gradle and the filename the server serves.
+const APK_VERSION = "1.4";
+const APK_URL = LIVE_ORIGIN + "/Sawari-Sindh-" + APK_VERSION + ".apk";
 const CITIES = ["Karachi","Thatta","Makli","Hyderabad"];
 // The original pilot stored Makli under this spelling. Keep older bookings readable.
 const LEGACY_MAKLI = "Matli";
@@ -658,7 +660,9 @@ async function initPractice(repo){
 const main=document.getElementById("main"), nav=document.getElementById("nav"), toolsBar=document.getElementById("tools");
 const offlineFile=location.protocol==="file:", query=new URLSearchParams(location.search);
 const embedded=offlineFile||query.has("android")||/RaahiAndroid\/1/.test(navigator.userAgent);
-const modeKey="raahi.practice.persona", tokenKey="raahi.pair.session";
+const modeKey="raahi.practice.persona", tokenKey="raahi.session";
+// Sessions issued by the retired pair-code flow are meaningless here.
+try{localStorage.removeItem("raahi.pair.session");}catch(e){}
 let practice=query.has("practice"), actorRole=localStorage.getItem(modeKey)||"passenger",db=null, state=null, screen="home", busy=false, tickBusy=false, lastData="",offerList=[],detailId="",draftMode="now",fixRoute=["",""],confirmAction=null,timer,errText="",bootFailed=false,epoch=0,planChoice="wallet";
 if(!Object.prototype.hasOwnProperty.call(PRACTICE_USERS,actorRole))actorRole="passenger";
 const iconPaths={
@@ -705,7 +709,10 @@ function enrollRole(){return {id:PRACTICE_USERS[actorRole],admin:actorRole==="op
 async function api(path,input){
   const headers={};const token=localStorage.getItem(tokenKey);if(token)headers.Authorization="Bearer "+token;
   let response;
-  try{response=await fetch("/api/"+path,{method:input===undefined?"GET":"POST",headers:{...headers,...(input===undefined?{}:{"Content-Type":"application/json"})},body:input===undefined?undefined:JSON.stringify(input),cache:"no-store"});}
+  // The page is loaded from file:///android_asset/, so a relative "/api/" would
+  // resolve to file:///api/ and never reach a server. Always use the absolute
+  // origin. The backend sends CORS headers for exactly this case.
+  try{response=await fetch(LIVE_ORIGIN+"/api/"+path,{method:input===undefined?"GET":"POST",headers:{...headers,...(input===undefined?{}:{"Content-Type":"application/json"})},body:input===undefined?undefined:JSON.stringify(input),cache:"no-store"});}
   catch{throw new Error("Internet connection check karein aur dobara koshish karein.");}
   let out;try{out=await response.json();}catch{throw new Error("Service se jawab nahin mila.");}
   if(!response.ok){const e=new Error(out.error||"Request poori nahin hui.");e.status=response.status;throw e;}return out;
@@ -735,15 +742,39 @@ async function runChange(type,input,success,after){
   }catch(e){if(e.status&&e.status<500)sessionStorage.removeItem("raahi.retry");throw e;}
 }
 function routeStrip(){return '<div class="route-line" aria-label="Available shehar">'+CITIES.map(c=>'<span>'+esc(c)+'</span>').join("")+'</div>';}
+// Accounts are phone number + 4-digit PIN. No browser step, no third-party
+// account: a rider types their details once, on the phone, and is in.
+// authMode is local UI state only - it is not persisted.
+let authMode = "login";
+function authSwitch(){
+  return '<div class="seg auth-seg">'+
+    '<button type="button" data-auth="login" class="'+(authMode==="login"?"on":"")+'">Sign in</button>'+
+    '<button type="button" data-auth="register" class="'+(authMode==="register"?"on":"")+'">Naya account</button>'+
+  '</div>';
+}
 function welcome(){
-  const mobile=embedded&&!offlineFile;
+  const body = authMode==="register"
+    ? form("register",
+        '<div class="fields">'+
+          '<label>Apna naam<input name="name" maxlength="55" autocomplete="name" required placeholder="Misal: Sana Musafir"></label>'+
+          '<label>Role<select name="role"><option value="passenger">Passenger - safar karna hai</option><option value="driver">Driver - gaari hai, kamana hai</option></select></label>'+
+        '</div>'+
+        field("Pakistani mobile number","phone",{type:"tel",hint:"03xx xxxxxxx",max:17,auto:"tel"})+
+        '<div class="fields">'+
+          '<label>4 digit PIN<input name="pin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="new-password" required placeholder="Misal: 4821"></label>'+
+          '<label>PIN dobara<input name="pin2" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="new-password" required placeholder="Dobara likhein"></label>'+
+        '</div>'+
+        '<p class="caption">PIN aap ke account ki chaabi hai. Yaad rakhein - kisi ko na batayein.</p>',
+        "Account banayein")
+    : form("login",
+        field("Pakistani mobile number","phone",{type:"tel",hint:"03xx xxxxxxx",max:17,auto:"tel"})+
+        '<label>4 digit PIN<input name="pin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="current-password" required placeholder="Aapka PIN"></label>',
+        "Sign in karein");
   return '<section class="hero"><h1>Shehar se shehar,<br>poori gaari book karein.</h1><p>Apna pickup, waqt aur kiraya dein. Driver ka offer pasand aaye to ride confirm karein.</p>'+routeStrip()+'</section>'+
-  '<section class="sheet"><h2>'+(offlineFile?"Apna safar shuru karein":"Sawari Sindh account kholein")+'</h2>'+
-  (offlineFile?'<p class="sub">Passenger, driver aur operator apne account se isi app mein kaam karte hain.</p><a class="primary wide" href="'+LIVE_ORIGIN+'/?android=1">Live account kholein</a>':
-    (mobile?'<p class="sub">Browser mein sign in karke pair code lein. Phir isi app mein code daalein.</p><a href="/pair" class="primary wide">Browser se pair code lein</a><hr>'+
-      form("pair",field("Phone ka pair code","code",{hint:"Browser ka diya hua code",max:22}),"Phone link karein"):
-      '<p class="sub">Apne ChatGPT account se sign in karke alag passenger ya driver profile banayein.</p><a class="primary wide" href="/signin-with-chatgpt?return_to=%2F">Sign in karein</a><div class="actions"><a class="secondary wide" href="/Sawari-Sindh-1.2.apk" download>Android APK download karein</a></div>'))+
-  '<div class="actions">'+action("practice","Practice mode kholein","quiet")+'</div></section>';
+    '<section class="sheet"><h2>'+(authMode==="register"?"Naya account banayein":"Sawari Sindh mein khush aamdeed")+'</h2>'+
+    '<p class="sub">'+(authMode==="register"?"Sirf mobile number aur ek PIN. Do minute ka kaam.":"Apna mobile number aur PIN daal kar sign in karein.")+'</p>'+
+    authSwitch()+body+
+    '<div class="actions">'+action("practice","Bina account practice mode","quiet")+'</div></section>';
 }
 function onboard(){return head("Apna profile banayein","Booking confirm hone par aapka mobile number doosri taraf nazar aayega.")+
   '<section class="sheet">'+profileForm()+'</section>';}
@@ -873,7 +904,23 @@ function manage(){
     '</section>';
 }
 function reviewButtons(act,id){return action("review","Approve","primary",'data-kind="'+act+'" data-id="'+esc(id)+'" data-yes="1"')+action("review","Reject","secondary",'data-kind="'+act+'" data-id="'+esc(id)+'" data-yes="0"');}
-function account(){return head("Mera account")+(state.admin?'<div class="card spread"><h3>Operator controls</h3>'+go("manage","Panel kholein","primary")+'</div>':'')+'<section class="sheet">'+profileForm()+'</section><div class="actions">'+(practice?action("leavePractice","Practice band karein"):action("logout","Sign out","secondary"))+'</div>';}
+function account(){
+  const danger=practice?"":'<div class="card"><h3>Account hataayein</h3><p class="sub">Aap ka profile, wallet aur history mita di jayegi. Yeh wapas nahin ho sakta.</p>'+action("deleteAccount","Account delete karein","danger")+'</div>';
+  return head("Mera account")+
+    (state.admin?'<div class="card spread"><h3>Operator controls</h3>'+go("manage","Panel kholein","primary")+'</div>':'')+
+    '<section class="sheet">'+profileForm()+'</section>'+
+    '<div class="actions">'+(practice?action("leavePractice","Practice band karein"):action("logout","Sign out","secondary"))+'</div>'+
+    danger;
+}
+// Deletion needs an explicit second tap: a mis-tap must never wipe an account.
+function deleteSheet(){
+  return '<div class="sheet" data-confirm="deleteAccount">'+
+    '<h3>Pakka delete karein?</h3>'+
+    '<p class="sub">Aap ki bookings, wallet balance aur profile hamesha ke liye chali jayengi. '+
+    'Chalte hue ride ho to pehle usay mukammal ya cancel karein.</p>'+
+    '<div class="actions"><button class="danger wide" data-action="confirmDeleteAccount">Haan, delete karein</button>'+
+    '<button class="secondary wide" data-action="cancelDelete">Nahin, wapas</button></div></div>';
+}
 function render(){
  if(state)state.planChoice=planChoice;
  toolsBar.innerHTML=state?.me?'<button class="top-btn" data-go="account">'+ico("account")+' Account</button>':"";
@@ -897,9 +944,6 @@ async function startPractice(){
  screen=actorRole==="driver"?"driver":actorRole==="operator"?"manage":"home";await reload();
 }
 async function boot(){
- if(!offlineFile&&location.pathname==="/pair"){
-   main.innerHTML=head("Apna Android phone link karein","Yeh code sirf apni Sawari Sindh app mein daalein. Code paanch minute tak chalega.")+'<div class="sheet" id="pairPanel">'+action("makeCode","Pair code dikhayein","primary")+'</div>';return;
- }
  try{if(practice)await startPractice();else if(offlineFile)render();else await reload();}
  catch(e){if(e.status===401){state=null;localStorage.removeItem(tokenKey);}else{bootFailed=true;errText=e.message;}render();}
 }
@@ -908,7 +952,13 @@ document.addEventListener("submit",e=>{
  const f=e.target;if(!f.dataset.form)return;e.preventDefault();
  withButton(e.submitter,async()=>{
  const d=Object.fromEntries(new FormData(f)),name=f.dataset.form;
- if(name==="pair"){const result=await api("pair/redeem",{code:d.code});localStorage.setItem(tokenKey,result.token);await reload();flash("Phone link ho gaya.");return;}
+ if(name==="register"){
+  if(d.pin!==d.pin2)throw Error("Dono PIN ek jaise likhein.");
+  const result=await api("auth/register",{name:d.name,phone:d.phone,pin:d.pin,role:d.role});
+  localStorage.setItem(tokenKey,result.token);authMode="login";await reload();flash("Account ban gaya. Khush aamdeed!");return;}
+ if(name==="login"){
+  const result=await api("auth/login",{phone:d.phone,pin:d.pin});
+  localStorage.setItem(tokenKey,result.token);await reload();flash("Sign in ho gaya.");return;}
  if(name==="book"){d.mode=draftMode;if(d.mode==="later"){d.when=new Date(d.when+"+05:00").getTime();if(!Number.isFinite(d.when))throw Error("Tareekh aur waqt select karein.");}
   await runChange("book",d,"Request drivers ko bhej di gayi.",r=>{detailId=r.id;screen="detail";keepPage();});return;}
  if(name==="settings"){d.qr=state.settings.qr||"";d.dayRate=d.dayRate||(state.settings.dayRate/100);}
@@ -921,13 +971,22 @@ document.addEventListener("submit",e=>{
 document.addEventListener("click",e=>{
  const b=e.target.closest("button");if(!b)return;
  if(b.dataset.go){if(state?.me)navigate(b.dataset.go);return;}
+ if(b.dataset.auth){authMode=b.dataset.auth==="register"?"register":"login";render();return;}
  if(b.dataset.mode){draftMode=b.dataset.mode;document.getElementById("whenBox").hidden=draftMode==="now";main.querySelectorAll("[data-mode]").forEach(x=>x.classList.toggle("on",x.dataset.mode===draftMode));return;}
  const act=b.dataset.action;if(!act)return;
  withButton(b,async()=>{
   if(act==="practice"){await startPractice();return;}
   if(act==="leavePractice"){practice=false;state=null;screen="home";confirmAction=null;try{history.replaceState(null,"",location.pathname+(embedded&&!offlineFile?"?android=1":""));}catch(e){}await boot();return;}
-  if(act==="makeCode"){const p=await api("pair/make",{});const s=p.code;document.getElementById("pairPanel").innerHTML='<p>App mein yeh code daalein</p><p class="paircode">'+esc(s.slice(0,5)+"-"+s.slice(5,10)+"-"+s.slice(10))+'</p><p class="info">Sawari Sindh app mein wapas jaa kar “Phone link karein” dabayein.</p>';return;}
-  if(act==="logout"){const paired=!!localStorage.getItem(tokenKey);await api("logout",{});localStorage.removeItem(tokenKey);state=null;if(paired){await boot();}else location.href="/signout-with-chatgpt?return_to=%2F";return;}
+  if(act==="deleteAccount"){confirmAction="deleteAccount";main.innerHTML+=deleteSheet();main.querySelector("[data-confirm]").scrollIntoView({block:"center",behavior:"smooth"});return;}
+  if(act==="cancelDelete"){confirmAction=null;render();return;}
+  if(act==="confirmDeleteAccount"){
+    // Deletion is its own endpoint, not an engine mutation: it has to touch
+    // rows across kinds (profile, wallet, trips) that the engine's actor-scoped
+    // actions do not reach.
+    await api("account/delete",{confirm:"DELETE"});
+    localStorage.removeItem(tokenKey);state=null;screen="home";authMode="login";
+    await boot();flash("Account delete ho gaya.");return;}
+  if(act==="logout"){try{await api("logout",{});}catch(e){}localStorage.removeItem(tokenKey);state=null;screen="home";authMode="login";await boot();flash("Sign out ho gaya.");return;}
   if(act==="toTopup"){const el=document.getElementById("topupBox");if(el){el.scrollIntoView({block:"start",behavior:"smooth"});const inp=el.querySelector("input[name=amount]");if(inp)setTimeout(()=>inp.focus(),320);}return;}
   if(act==="toQr"){const el=document.querySelector(".qr-wrap");if(el){el.scrollIntoView({block:"center",behavior:"smooth"});}return;}
   if(act==="payMode"){await runChange("payMode",{mode:b.dataset.mode},"Payment ka tareeqa save ho gaya.");return;}
