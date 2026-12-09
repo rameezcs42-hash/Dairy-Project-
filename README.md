@@ -224,6 +224,18 @@ State is lost if the activity is recreated while the picker is open (no
 `onSaveInstanceState` for the pending callback). Rare, and the user just picks
 the image again.
 
+## Deploying to Render
+
+`RENDER_GUIDE.md` has the honest maths on whether Render's free tier can carry
+400 users (it cannot: ~5 GB/month of bandwidth against 21-211 GB of real demand,
+plus a 750-hour allowance narrower than a month), the step-by-step deploy, and
+`docs/render/` with four annotated screens.
+
+`DATABASE_URL` switches the server to Postgres. That matters on any PaaS: a Free
+web service has an **ephemeral filesystem**, so a SQLite file is wiped on every
+deploy, restart and idle spin-down. `server/lib/store.mjs` ships both adapters;
+`tests/pg_store.mjs` verifies the Postgres one against a real Postgres engine.
+
 ## Backend: it exists now
 
 `server/` is the missing half of the app: phone + PIN accounts, the booking API,

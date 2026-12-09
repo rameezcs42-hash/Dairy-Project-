@@ -17,7 +17,7 @@ import { readFile, stat } from "node:fs/promises";
 import { join, extname, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
-import { SqliteStore, installRace } from "./lib/store.mjs";
+import { SqliteStore, PgStore, installRace } from "./lib/store.mjs";
 import * as engine from "./lib/engine.js";
 import {
   AuthError, hashPin, verifyPin, normalisePhone, userIdFor, newSessionToken,
@@ -30,7 +30,23 @@ const here = dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
 const DB_FILE = process.env.DB_FILE || join(here, "data", "sawari.db");
 const APK_DIR = process.env.APK_DIR || join(here, "public");
-const store = new SqliteStore(DB_FILE);
+
+// DATABASE_URL wins over DB_FILE. A PaaS gives every Free web service an
+// ephemeral disk, so a SQLite file there is wiped on deploy, restart and idle
+// spin-down - Postgres is the only durable choice.
+const store = process.env.DATABASE_URL
+  ? await (async () => {
+      const { default: pg } = await import("pg");
+      const pool = new pg.Pool({
+        connectionString: process.env.DATABASE_URL,
+        max: 5,
+        ssl: /localhost|127\.0\.0\.1/.test(process.env.DATABASE_URL)
+          ? undefined : { rejectUnauthorized: false },
+      });
+      return new PgStore(pool);
+    })()
+  : new SqliteStore(DB_FILE);
+const isPg = store instanceof PgStore;
 
 // The APK loads start.html from file://, which has a null origin. Tokens travel
 // in an Authorization header rather than a cookie, so a wildcard origin cannot
@@ -77,12 +93,12 @@ function bearer(req) {
 
 // Every authenticated call resolves to an engine actor: {id, admin}. The admin
 // flag comes from the profile, never from the client.
-function actorFor(req) {
+async function actorFor(req) {
   const token = bearer(req);
   if (!token) throw new AuthError("Pehle sign in karein.", 401);
-  const session = store.session(token);
+  const session = await store.session(token);
   if (!session) throw new AuthError("Session khatam ho gaya. Dobara sign in karein.", 401);
-  const profile = store.get("profile", session.user);
+  const profile = await store.get("profile", session.user);
   return {
     id: session.user,
     admin: profile?.body?.role === "operator",
@@ -99,7 +115,7 @@ async function register(req, res) {
   checkPin(body.pin);
 
   const id = userIdFor(phone);
-  if (store.get("profile", id)) {
+  if (await store.get("profile", id)) {
     throw new AuthError("Yeh number pehle se registered hai. Sign in karein.", 409);
   }
   const role = body.role === "driver" ? "driver" : "passenger";
@@ -115,12 +131,12 @@ async function register(req, res) {
     pin: hashPin(body.pin), createdAt: now,
   };
   const token = newSessionToken();
-  store.commit([], [
+  await store.commit([], [
     engine.profileEntry(id, profile, now),
     engine.walletEntry(id, engine.emptyWallet(), now),
     { kind: "session", id: token, p: id, body: { created: now }, t: now },
   ]);
-  store.createSession(token, id, now);
+  await store.createSession(token, id, now);
   json(res, 200, { token, ...(await stateFor({ id, admin: isOperator }, {})) });
 }
 
@@ -132,19 +148,19 @@ async function login(req, res) {
     throw new AuthError("Bohat zyada koshishein. 15 minute baad try karein.", 429);
   }
   const id = userIdFor(phone);
-  const profile = store.get("profile", id)?.body;
+  const profile = (await store.get("profile", id))?.body;
   if (!profile || !verifyPin(String(body.pin ?? ""), profile.pin)) {
     noteFailure(phone);
     throw new AuthError("Number ya PIN ghalat hai.", 401);
   }
   clearFailures(phone);
   const token = newSessionToken();
-  store.createSession(token, id, Date.now());
+  await store.createSession(token, id, Date.now());
   json(res, 200, { token, ...(await stateFor({ id, admin: profile.role === "operator" }, {})) });
 }
 
 async function logout(req, res) {
-  store.dropSession(bearer(req));
+  await store.dropSession(bearer(req));
   json(res, 200, { ok: true });
 }
 
@@ -154,7 +170,7 @@ async function logout(req, res) {
 // rides other people took, and a driver's completed-ride count must not drop
 // because a passenger left.
 async function deleteAccount(req, res) {
-  const actor = actorFor(req);
+  const actor = await actorFor(req);
   if (actor.admin) throw new AuthError("Operator account app se delete nahin ho sakta.", 403);
   const body = await readBody(req);
   if (String(body.confirm ?? "") !== "DELETE") {
@@ -171,8 +187,8 @@ async function deleteAccount(req, res) {
     drop: trip.passenger === id ? "—" : trip.drop,
   });
 
-  const mine = store.list("trip", { p: id }, 1000).map((r) => r.body);
-  const theirs = store.list("trip", { q: id }, 1000).map((r) => r.body);
+  const mine = (await store.list("trip", { p: id }, 1000)).map((r) => r.body);
+  const theirs = (await store.list("trip", { q: id }, 1000)).map((r) => r.body);
   const writes = [
     engine.profileEntry(id, {
       name: "Deleted user", phone: "", role: "passenger",
@@ -189,15 +205,15 @@ async function deleteAccount(req, res) {
     }));
   }
   writes.push(engine.walletEntry(id, engine.emptyWallet(), now));
-  store.commit([], writes);
-  store.dropUserSessions(id);
+  await store.commit([], writes);
+  await store.dropUserSessions(id);
   json(res, 200, { ok: true });
 }
 
 // Role checks that must happen before any lookup. The engine repeats them with
 // the same rules - this is defence in depth, not a replacement.
 async function preAuthorise(actor, type, input) {
-  const profile = store.get("profile", actor.id)?.body;
+  const profile = (await store.get("profile", actor.id))?.body;
   if (!profile) throw new AuthError("Pehle apna profile banayein.", 403);
   const adminOnly = ["settings", "driverReview", "topupReview"];
   if (adminOnly.includes(type) && !actor.admin) {
@@ -230,7 +246,7 @@ async function routes(req, res, url) {
   if (url.pathname === "/api/account/delete" && req.method === "POST") return deleteAccount(req, res);
 
   if (url.pathname === "/api/state" && req.method === "GET") {
-    const actor = actorFor(req);
+    const actor = await actorFor(req);
     const route = {
       from: url.searchParams.get("from") || "",
       to: url.searchParams.get("to") || "",
@@ -239,7 +255,7 @@ async function routes(req, res, url) {
   }
 
   if (url.pathname === "/api/change" && req.method === "POST") {
-    const actor = actorFor(req);
+    const actor = await actorFor(req);
     const body = await readBody(req);
     const type = String(body.type ?? "");
     // The app sends {type, input, key}: input is the mutation payload and key is
@@ -258,7 +274,7 @@ async function routes(req, res, url) {
   }
 
   if (url.pathname === "/api/offers" && req.method === "GET") {
-    const actor = actorFor(req);
+    const actor = await actorFor(req);
     const trip = url.searchParams.get("trip") || "";
     return json(res, 200, await engine.offersFor(store, actor, trip));
   }
@@ -314,7 +330,9 @@ server.listen(PORT, "0.0.0.0", () => {
 });
 
 for (const signal of ["SIGINT", "SIGTERM"]) {
-  process.on(signal, () => { store.close(); server.close(() => process.exit(0)); });
+  process.on(signal, () => {
+    Promise.resolve(store.close()).finally(() => server.close(() => process.exit(0)));
+  });
 }
 
 export { server, store };

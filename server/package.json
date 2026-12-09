@@ -9,5 +9,8 @@
   "scripts": {
     "start": "node index.mjs",
     "sync": "node sync-engine.mjs"
+  },
+  "optionalDependencies": {
+    "pg": "^8.13.1"
   }
 }

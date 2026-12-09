@@ -5,7 +5,7 @@
   "description": "Sawari Sindh: Android WebView app, backend API, and test harness",
   "type": "module",
   "scripts": {
-    "test": "node tools/engine_test.mjs && node tools/payment_test.mjs && node tests/java_syntax.mjs && node tests/build_config.mjs && node tests/signing_test.mjs && node tests/webview_sim.mjs && node tests/e2e.mjs && node tests/payment_ui.mjs && node tests/ui_visual.mjs && node tests/server_api.mjs && node tests/commercial.mjs",
+    "test": "node tools/engine_test.mjs && node tools/payment_test.mjs && node tests/java_syntax.mjs && node tests/build_config.mjs && node tests/signing_test.mjs && node tests/webview_sim.mjs && node tests/e2e.mjs && node tests/payment_ui.mjs && node tests/ui_visual.mjs && node tests/server_api.mjs && node tests/commercial.mjs && node tests/pg_store.mjs",
     "test:engine": "node tools/engine_test.mjs",
     "test:payment": "node tools/payment_test.mjs",
     "test:java": "node tests/java_syntax.mjs",
@@ -19,7 +19,8 @@
     "test:server": "node tests/server_api.mjs",
     "sync-engine": "node server/sync-engine.mjs",
     "api": "node server/index.mjs",
-    "test:commercial": "node tests/commercial.mjs"
+    "test:commercial": "node tests/commercial.mjs",
+    "test:pg": "node tests/pg_store.mjs"
   },
   "devDependencies": {
     "jsdom": "^26.0.0",

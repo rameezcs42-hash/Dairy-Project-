@@ -1,0 +1,74 @@
+<!doctype html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Render deploy — Sawari Sindh</title>
+<style>
+  body{margin:0;background:#0f172a;color:#e2e8f0;
+    font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:1400px;margin:0 auto;padding:30px 22px 70px}
+  h1{font-size:1.8rem;letter-spacing:-.03em;margin:0 0 8px}
+  .lede{color:#94a3b8;max-width:70ch;margin:0 0 10px}
+  .warn{background:#422006;border:1px solid #854d0e;color:#fde68a;
+    border-radius:10px;padding:13px 17px;font-size:.9rem;margin:18px 0 34px;max-width:78ch}
+  .step{margin-bottom:40px}
+  .step h2{font-size:1.15rem;margin:0 0 4px;display:flex;align-items:center;gap:11px}
+  .step .n{width:30px;height:30px;border-radius:50%;background:#dc2626;color:#fff;
+    font-size:.9rem;font-weight:800;display:grid;place-items:center;flex:none}
+  .step p{color:#94a3b8;font-size:.92rem;margin:0 0 12px 41px;max-width:80ch}
+  .frame{background:#fff;border-radius:10px;overflow:hidden;
+    box-shadow:0 10px 40px -10px rgba(0,0,0,.6);border:1px solid #1e293b}
+  iframe{display:block;width:100%;height:820px;border:0;background:#fff;
+    transform-origin:top left}
+  .frame{max-height:820px;overflow:hidden}
+  a.open{display:inline-block;margin:9px 0 0 41px;color:#7dd3fc;font-size:.85rem;
+    text-decoration:none;border-bottom:1px solid #7dd3fc44}
+  a.open:hover{border-bottom-color:#7dd3fc}
+  footer{border-top:1px solid #1e293b;margin-top:20px;padding-top:22px;
+    color:#64748b;font-size:.87rem}
+  code{background:#1e293b;padding:2px 7px;border-radius:4px;font-size:.88em;color:#7dd3fc}
+</style></head>
+<body><div class="wrap">
+  <h1>Render par deploy — step by step</h1>
+  <p class="lede">Char screens, har ek par numbered annotation. Har frame asli UI layout
+    ke mutabiq banaya gaya hai, taake aap ko pata ho kahan kya dabana hai.</p>
+
+  <div class="warn"><b>Imaandari:</b> yeh Render ke asli screenshots nahi hain — is sandbox
+    mein browser aur rendering engine nahi hai. Yeh <b>exact layout ke replicas</b> hain:
+    wohi fields, wohi jagah, wohi labels. Aap ke browser mein Render thoda mukhtalif dikhega
+    (fonts, colors), magar <b>jo field kahan hai woh yahi hai</b>.</div>
+
+  <div class="step"><h2><span class="n">1</span>Web Service banayein</h2>
+    <p>Render dashboard → <b>New +</b> → <b>Web Service</b>. Static Site nahi — backend
+      ko long-running server chahiye.</p>
+    <div class="frame"><iframe src="01-new-service.html"></iframe></div>
+    <a class="open" href="01-new-service.html" target="_blank">poori screen kholein →</a>
+  </div>
+
+  <div class="step"><h2><span class="n">2</span>Settings bharein</h2>
+    <p>Sab se ahem: <b>Root Directory = server</b>. Agar yeh khaali chhoda to Render root
+      mein <code>package.json</code> dhoondega, jo app ka test harness hai — build fail.</p>
+    <div class="frame"><iframe src="02-settings.html"></iframe></div>
+    <a class="open" href="02-settings.html" target="_blank">poori screen kholein →</a>
+  </div>
+
+  <div class="step"><h2><span class="n">3</span>Live URL mil gaya</h2>
+    <p><code>/api/health</code> kholein. <code>{"ok":true}</code> aana chahiye. Yeh URL
+      app ke <code>LIVE_ORIGIN</code> aur build ke <code>-PapiOrigin</code> dono mein jayega — 
+      build khud check karega ke dono match karte hain.</p>
+    <div class="frame"><iframe src="03-live-url.html"></iframe></div>
+    <a class="open" href="03-live-url.html" target="_blank">poori screen kholein →</a>
+  </div>
+
+  <div class="step"><h2><span class="n">4</span>Neon database (card nahi chahiye)</h2>
+    <p>Render ka free Postgres <b>30 din baad expire</b> hota hai. Neon permanent hai.
+      Connection string Render ke <code>DATABASE_URL</code> mein paste karein —
+      server khud Postgres par switch kar jayega.</p>
+    <div class="frame"><iframe src="04-neon-database.html"></iframe></div>
+    <a class="open" href="04-neon-database.html" target="_blank">poori screen kholein →</a>
+  </div>
+
+  <footer>
+    Screens ke saath <code>RENDER_GUIDE.md</code> parhein — us mein bandwidth ka hisaab hai
+    jo batata hai ke Render free <b>400 users ke liye kaafi nahi</b>.<br>
+    Regenerate: frames seedha <code>docs/render/</code> mein hain, koi build step nahi.
+  </footer>
+</div></body></html>

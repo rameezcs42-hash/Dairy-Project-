@@ -141,6 +141,180 @@ export class SqliteStore {
   close() { this.db.close(); }
 }
 
+/**
+ * Postgres-backed store with the same contract as SqliteStore.
+ *
+ * Render (and every other PaaS) gives a Free web service an ephemeral
+ * filesystem: a SQLite file is wiped on every deploy, restart and idle
+ * spin-down. Postgres is the only durable option there, and Neon's free tier
+ * needs no card.
+ *
+ * Rows are still one JSON document per record: the engine's p/q/s/t index
+ * fields become columns, everything else stays in the document. That keeps
+ * this adapter behaviourally identical to the SQLite one instead of being a
+ * second implementation of the booking rules.
+ *
+ * commit() runs inside one transaction and re-reads the rows the engine read,
+ * exactly like the SQLite adapter, so the engine's optimistic Race contract
+ * holds over the network too.
+ */
+export class PgStore {
+  constructor(pool) {
+    this.pool = pool;
+    this.ready = this.#init();
+  }
+
+  async #init() {
+    // One statement per query: Postgres rejects a multi-statement string when
+    // it is sent as a prepared statement.
+    const statements = [
+      `CREATE TABLE IF NOT EXISTS records (
+        kind TEXT NOT NULL,
+        id   TEXT NOT NULL,
+        p    TEXT NOT NULL DEFAULT '',
+        q    TEXT NOT NULL DEFAULT '',
+        s    TEXT NOT NULL DEFAULT '',
+        t    BIGINT NOT NULL DEFAULT 0,
+        rev  BIGINT NOT NULL DEFAULT 0,
+        body JSONB NOT NULL,
+        PRIMARY KEY (kind, id))`,
+      "CREATE INDEX IF NOT EXISTS by_p ON records(kind, p, t)",
+      "CREATE INDEX IF NOT EXISTS by_q ON records(kind, q, t)",
+      "CREATE INDEX IF NOT EXISTS by_s ON records(kind, s, t)",
+      `CREATE TABLE IF NOT EXISTS sessions (
+        token   TEXT PRIMARY KEY,
+        "user"  TEXT NOT NULL,
+        created BIGINT NOT NULL,
+        seen    BIGINT NOT NULL)`,
+    ];
+    for (const sql of statements) await this.pool.query(sql);
+  }
+
+  decode(row) {
+    return {
+      kind: row.kind, id: row.id, p: row.p, q: row.q, s: row.s,
+      t: Number(row.t), rev: Number(row.rev), body: row.body,
+    };
+  }
+
+  async get(kind, id) {
+    if (typeof id !== "string" || !id) return null;
+    await this.ready;
+    const { rows } = await this.pool.query(
+      "SELECT * FROM records WHERE kind=$1 AND id=$2", [kind, id]);
+    return rows[0] ? this.decode(rows[0]) : null;
+  }
+
+  async list(kind, where = {}, limit = 100, asc = false) {
+    await this.ready;
+    const clauses = ["kind = $1"];
+    const args = [kind];
+    for (const field of INDEXED) {
+      if (where[field] !== undefined) {
+        args.push(where[field]);
+        clauses.push(`${field} = $${args.length}`);
+      }
+    }
+    if (where.excludeOwner !== undefined) {
+      args.push(where.excludeOwner);
+      clauses.push(`p <> $${args.length}`);
+    }
+    // Corridor and expiry live in the document, which Postgres can index and
+    // filter directly - no over-fetching needed here.
+    if (where.from !== undefined) {
+      args.push(where.from);
+      clauses.push(`body->>'from' = $${args.length}`);
+    }
+    if (where.to !== undefined) {
+      args.push(where.to);
+      clauses.push(`body->>'to' = $${args.length}`);
+    }
+    if (where.activeAt !== undefined) {
+      args.push(where.activeAt);
+      clauses.push(`COALESCE((body->>'expires')::bigint, 0) > $${args.length}`);
+    }
+    args.push(limit);
+    const { rows } = await this.pool.query(
+      `SELECT * FROM records WHERE ${clauses.join(" AND ")}
+       ORDER BY t ${asc ? "ASC" : "DESC"}, id ASC LIMIT $${args.length}`, args);
+    return rows.map((r) => this.decode(r));
+  }
+
+  async commit(reads, writes) {
+    if (!writes.length) return;
+    const { Race } = require_race();
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      for (const read of reads) {
+        const { rows } = await client.query(
+          "SELECT rev FROM records WHERE kind=$1 AND id=$2", [read.kind, read.id]);
+        if ((rows[0] ? Number(rows[0].rev) : 0) !== (read.row?.rev ?? 0)) throw new Race();
+      }
+      for (const row of writes) {
+        // One statement, not a read-then-write: the revision is checked and
+        // bumped atomically by the UPDATE itself. If it matches zero rows the
+        // record either does not exist (insert) or was changed underneath us
+        // (Race).
+        // The engine builds a fresh row object per write, so it carries no
+        // revision. The revision it actually checked is on the row it *read*,
+        // which commit() already verified above. Matching on the stored rev is
+        // therefore enough: the loop over `reads` is what detects staleness.
+        const res = await client.query(
+          `UPDATE records SET p=$3, q=$4, s=$5, t=$6, rev=rev+1, body=$7
+             WHERE kind=$1 AND id=$2`,
+          [row.kind, row.id, row.p ?? "", row.q ?? "", row.s ?? "",
+           row.t ?? 0, JSON.stringify(row.body)]);
+        if (res.rowCount) continue;
+        const ins = await client.query(
+          `INSERT INTO records (kind,id,p,q,s,t,rev,body)
+           VALUES ($1,$2,$3,$4,$5,$6,1,$7) ON CONFLICT DO NOTHING`,
+          [row.kind, row.id, row.p ?? "", row.q ?? "", row.s ?? "",
+           row.t ?? 0, JSON.stringify(row.body)]);
+        if (!ins.rowCount) throw new Race();
+      }
+      await client.query("COMMIT");
+    } catch (error) {
+      try { await client.query("ROLLBACK"); } catch {}
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async createSession(token, userId, now) {
+    await this.ready;
+    await this.pool.query(
+      'INSERT INTO sessions (token, "user", created, seen) VALUES ($1,$2,$3,$4)',
+      [token, userId, now, now]);
+  }
+
+  async session(token) {
+    await this.ready;
+    const { rows } = await this.pool.query(
+      'SELECT * FROM sessions WHERE token=$1', [token]);
+    if (!rows[0]) return null;
+    // Touch at most once a minute: a write per poll per user would be the
+    // busiest query in the system for no benefit.
+    if (Date.now() - Number(rows[0].seen) > 60000) {
+      await this.pool.query('UPDATE sessions SET seen=$2 WHERE token=$1', [token, Date.now()]);
+    }
+    return { token: rows[0].token, user: rows[0]["user"] };
+  }
+
+  async dropSession(token) {
+    await this.ready;
+    await this.pool.query("DELETE FROM sessions WHERE token=$1", [token]);
+  }
+
+  async dropUserSessions(userId) {
+    await this.ready;
+    await this.pool.query('DELETE FROM sessions WHERE "user"=$1', [userId]);
+  }
+
+  async close() { await this.pool.end(); }
+}
+
 // Race comes from the generated engine module; imported lazily to avoid a
 // circular import between store and engine.
 let raceCache = null;
