@@ -132,6 +132,47 @@ scanning it does not pre-fill an amount in the payer's app. If you want a
 scannable payment payload instead of a picture of your QR, say so — it is a
 small change to store the raw string and render it client-side.
 
+## Toolchain upgrade (API 36)
+
+Google Play has required **API 36** for new apps and updates since 31 Aug 2026,
+so the build pins were raised:
+
+| | Before | After |
+|---|---|---|
+| `compileSdk` | 35 | **36** |
+| `targetSdk` | 34 | **36** |
+| AGP | 8.7.3 | **8.9.1** (min for API 36) |
+| Gradle | 8.9 | **8.11.1** (AGP 8.9.1 requirement, sha256 pinned) |
+| `versionCode` / `versionName` | 3 / 1.2 | 4 / 1.3 |
+| Java compile target | unset | 17 |
+
+Raising `targetSdk` to 36 has a non-obvious consequence: **on Android 16
+`onBackPressed()` is never called** (predictive back is on by default). The old
+`MainActivity.onBackPressed()` was the only thing wiring the hardware back button
+to `WebView.canGoBack()`, so back navigation would silently die.
+
+`MainActivity` now:
+- registers an `OnBackInvokedCallback` on API 33+ (the supported path) and
+  unregisters it in `onDestroy()`,
+- keeps `onBackPressed()` for API 26–32 where the new dispatcher does not exist,
+- does **not** use the temporary `enableOnBackInvokedCallback="false"` opt-out.
+
+## QR file chooser fixed
+
+The `<input type="file">` added in 1.3 did nothing inside the WebView: a WebView
+drops file chooser requests unless the embedder answers `onShowFileChooser()`.
+
+`QrFileChooser` (a `WebChromeClient`) now:
+- overrides `onShowFileChooser()`, restricts the picker to `image/*`,
+- wires `startActivityForResult` / `onActivityResult`,
+- returns `null` instead of leaking the callback when a previous picker is still
+  open or the chooser throws,
+- handles multi-select via `ClipData`.
+
+State is lost if the activity is recreated while the picker is open (no
+`onSaveInstanceState` for the pending callback). Rare, and the user just picks
+the image again.
+
 ## Commercial release
 
 `COMMERCIAL_RELEASE_STEPS.md` has the full, repo-specific release roadmap and a

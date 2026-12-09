@@ -5,12 +5,14 @@
   "description": "Test harness for the Sawari Sindh Android WebView app",
   "type": "module",
   "scripts": {
-    "test": "node tools/engine_test.mjs && node tools/payment_test.mjs && node tests/webview_sim.mjs && node tests/e2e.mjs && node tests/payment_ui.mjs",
+    "test": "node tools/engine_test.mjs && node tools/payment_test.mjs && node tests/java_syntax.mjs && node tests/build_config.mjs && node tests/webview_sim.mjs && node tests/e2e.mjs && node tests/payment_ui.mjs",
     "test:engine": "node tools/engine_test.mjs",
     "test:payment": "node tools/payment_test.mjs",
+    "test:java": "node tests/java_syntax.mjs",
+    "test:build": "node tests/build_config.mjs",
     "test:webview": "node tests/webview_sim.mjs",
     "test:e2e": "node tests/e2e.mjs",
     "test:ui": "node tests/payment_ui.mjs"
   },
-  "devDependencies": { "jsdom": "^26.0.0" }
+  "devDependencies": { "jsdom": "^26.0.0", "java-parser": "^3.0.1" }
 }
