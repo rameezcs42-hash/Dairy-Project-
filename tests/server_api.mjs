@@ -252,7 +252,7 @@ console.log("\n=== Static files ===");
   const page = await fetch(base + "/");
   const html = await page.text();
   ok(page.ok && /Sawari Sindh/.test(html), "landing page is served at the root");
-  ok(/Sawari-Sindh-1\.5\.apk/.test(html), "the landing page links to the current APK");
+  ok(/Sawari-Sindh-1\.6\.apk/.test(html), "the landing page links to the current APK");
 
   const privacy = await fetch(base + "/privacy.html");
   ok(privacy.ok && /Privacy Policy/.test(await privacy.text()), "privacy policy is served");

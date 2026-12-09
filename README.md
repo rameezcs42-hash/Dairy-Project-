@@ -1,4 +1,4 @@
-# Sawari Sindh 1.5
+# Sawari Sindh 1.6
 
 Karachi, Thatta, Makli aur Hyderabad ke darmiyan poori gaari ki booking. Do hisse:
 
@@ -63,13 +63,38 @@ hain. Rule engine mein hain, server aur app dono par ek hi tarah:
 Test: `npm test` ka hissa — `tests/rating.mjs` (engine), `tests/rating_ui.mjs`
 (asli `start.html` jsdom mein), `tests/rating_live.mjs` (HTTP).
 
+## Driver earnings + booking filter (1.6)
+
+**Kamai.** Driver tab par ek button se poora hisaab: aaj, pichlay 7 din, is
+maheene aur zindagi bhar ki kamai. Har number ka hisaab **mukammal rides se
+nikalta hai** (kiraya − platform fee), alag se koi counter save nahin hota — is
+liye refund ya backfill par total aur rides kabhi alag nahin po saktay.
+
+- Sirf `completed` rides ginti hain: khuli request, cancel booking ya chal rahi
+  ride se kamai nahin banti.
+- Din/maheena **Karachi waqt (UTC+5)** par, is liye raat 12:10 par khatam hui
+  ride "aaj" mein aati hai, kal mein nahin.
+- Per-day plan par commission **0** dikhti hai — jo kati hi nahin.
+- `GET /api/earnings` par bhi yeh hisaab milta hai (sirf approved driver).
+
+**Booking filter.** "Meri bookings" par chips aur route search:
+
+| Filter | Kya karta hai |
+| --- | --- |
+| Sab / Khuli / Confirm / Chal rahi / Mukammal / Cancel | Status ke mutabiq |
+| Sab waqt / Aane wali / Guzri | Waqt ke mutabiq |
+| Route search | "hyderabad" likhein to bhi chalega, chhote harf aur `→` ke baghair |
+
+Expired request "Khuli" mein nahin, "Cancel" mein dikhti hai — warna passenger
+kisi murda booking ko tap karta rehta.
+
 ## Build
 
 Java 17, Android SDK 36, Gradle 8.11.1, AGP 8.9.1. Release signing ke liye
 `keystore.properties` chahiye — dekhein `COMMERCIAL_RELEASE_STEPS.md` B2.
 
 ```bash
-npm test                 # 461 assertions, 15 suites
+npm test                 # 569 assertions, 20 suites
 npm run sync-engine      # start.html ka engine server/lib/engine.js mein laayein
 npm run api              # backend chala kar http://localhost:3000 kholein
 npm run preview          # preview/ mein screen HTML banayein
@@ -110,6 +135,12 @@ npm test             # all three suites
   driver's average shows on the offers list and the driver tab.
 - `tests/rating_live.mjs` - 22 assertions over HTTP: a full ride through the
   public API, then the rating rules enforced by the running server.
+- `tests/earnings.mjs` - 54 assertions: earnings are derived from completed
+  rides only, the Karachi day boundary, the 7-day window, the per-day plan, and
+  that reading earnings never moves the wallet.
+- `tests/earnings_ui.mjs` - 22 assertions on the Kamai screen in jsdom.
+- `tests/ride_filter.mjs` - 32 assertions: the filter chips, the empty states, and
+  live route search that survives a re-render.
 - `tests/e2e.mjs` - 11 assertions: book -> switch to driver -> quote ->
   switch to passenger -> accept -> PIN issued, all under the same constraints.
 
@@ -369,7 +400,7 @@ Voice notes: `audio/voice-note-13..15`.
 |---|---|
 | `app/` | the Android app; the whole UI and engine live in `app/src/main/assets/start.html` |
 | `server/` | backend, landing page, privacy policy, deploy script |
-| `tests/` | 461 assertions across 15 suites, `npm test` |
+| `tests/` | 569 assertions across 20 suites, `npm test` |
 | `audio/` | Roman Urdu voice notes for every step |
 | `preview/` | generated screen previews, git-ignored |
 

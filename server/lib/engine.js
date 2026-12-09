@@ -99,6 +99,75 @@ function checkAdmin(actor){requireThat(actor.admin,"Sirf operator yeh kaam kar s
 function openNow(trip,now){return trip.status==="open" && trip.expires>now;}
 function requireOpen(trip,now){requireThat(openNow(trip,now),"Yeh request ab available nahin hai.",409);}
 function contact(u) {return {name:u.name,phone:u.phone,car:u.car||"",plate:u.plate||""};}
+// Read-only report for GET /api/earnings. Nothing is written, so it runs
+// outside a WorkUnit: the trips are already committed and the numbers are
+// computed from them.
+async function earningsReport(repo,actor,now=Date.now()){
+  const me=(await repo.get("profile",actor.id))?.body;
+  requireThat(me,"Pehle apna profile banayein.",403);
+  requireThat(me.driverState==="approved","Kamai ka hisaab driver approval ke baad khulta hai.",403);
+  const trips=await repo.list("trip",{q:actor.id},400);
+  return earnings(me,trips.map(r=>r.body),now);
+}
+// Filters the booking list. Kept pure so the screen and the tests agree, and so
+// "completed" can mean the resolved status (an open request past its expiry is
+// shown as expired, not open).
+function filterTrips(rows,{status="all",route="",when="all"}={},now=Date.now()){
+  const size=rows.length, out=rows.filter(r=>{
+    const st=r.status==="open"&&r.expires<=now?"expired":r.status;
+    if(status!=="all"&&st!==status)return false;
+    // A driver types "hyderabad", not "Hyderabad", and the arrow is hard to
+    // reproduce from a phone keyboard, so the search ignores case and slashes.
+    if(route){const norm=v=>String(v||"").toLowerCase().replace(/→|->|-/g," ").replace(/\s+/g," ").trim();
+      const label=norm((r.from||"")+" "+ (r.to||""));
+      if(!norm(route).split(" ").every(word=>label.includes(word)))return false;}
+    if(when==="future"&&!(r.when>now))return false;
+    if(when==="past"&&!(r.when<=now))return false;
+    return true;
+  }).sort((a,b)=>b.when-a.when);
+  return {rows:out,total:size,shown:out.length};
+}
+
+// Turns a driver's trips into the numbers on the earnings screen. Kept pure so
+// the engine change, the UI preview and the tests all read the same numbers.
+// Only completed rides count: an open request or a cancelled booking earned
+// nothing, and counting it would inflate the day total.
+function earnings(me,trips,now=Date.now()){
+  // Karachi is UTC+5, so "aaj" must be computed in PKT or a ride finished at
+  // 01:00 local would be filed under yesterday.
+  const PKT=5*HOUR;
+  const keys=(t)=>{
+    const d=new Date(t+PKT);
+    const y=d.getUTCFullYear(),m=d.getUTCMonth()+1,day=d.getUTCDate();
+    return {day:y*10000+m*100+day,month:y*100+m};
+  };
+  const nowKey=keys(now);
+  const empty=()=>({rides:0,fares:0,fees:0});
+  const bucket={today:empty(),week:empty(),month:empty(),all:empty()};
+  const done=trips.filter(t=>t.status==="completed");
+  for(const t of done){
+    const fare=t.fare||0,fee=t.fee||0;
+    const at=t.finished||t.when||0;
+    const k=keys(at);
+    const add=(b)=>{bucket[b].rides++;bucket[b].fares+=fare;bucket[b].fees+=fee;};
+    add("all");
+    if(k.month===nowKey.month)add("month");
+    // "Pichlay 7 din" is a rolling window, which is what a driver means by it.
+    if(at>=now-7*DAY)add("week");
+    if(k.day===nowKey.day)add("today");
+  }
+  for(const k of Object.keys(bucket)){
+    // Net is what actually reached the driver's pocket; the fee is the only
+    // deduction, so net = fares - fees. The average is per completed ride.
+    bucket[k].net=bucket[k].fares-bucket[k].fees;
+    bucket[k].avg=bucket[k].rides?Math.round(bucket[k].net/bucket[k].rides):0;
+  }
+  return {
+    driver:{name:me?.name||"",car:me?.car||"",plate:me?.plate||""},
+    bucket,plan:{payMode:me?.payMode||"commission"},completed:done.length
+  };
+}
+
 function cleanTrip(r,viewer) {
   const own=r.passenger===viewer, assigned=r.driver===viewer;
   const result={id:r.id,from:cityName(r.from),to:cityName(r.to),when:r.when,instant:r.instant,expires:r.expires,offer:r.offer,rate:r.rate,status:r.status};
@@ -356,6 +425,9 @@ async function dashboard(repo,actor,now=Date.now(),route={}){
   if(driver){
     const reviews=await repo.list("rating",{q:aid},30);
     state.reviews=reviews.map(r=>({stars:r.body.stars,comment:r.body.comment,from:r.body.from,to:r.body.to,time:r.t}));
+    // Earnings come with the dashboard so the screen opens instantly instead of
+    // showing a spinner after the driver taps it.
+    state.earnings=earnings(me,assigned.map(r=>r.body),now);
   }
   return state;
 }
@@ -375,5 +447,5 @@ async function offersFor(repo,actor,id){
 }
 
 export {
-  CITIES, SLOT, HOUR, DAY, RUPEE, DEFAULT_SETTINGS, LEGACY_MAKLI, PilotError, Race, settingsOf, cityName, tripCities, requireThat, label, money, moneyFee, phoneNumber, normaliseQr, item, profileEntry, walletEntry, tripEntry, emptyWallet, payModeOf, planActive, planLeft, feeFor, openNow, cleanTrip, dashboard, change, offersFor
+  CITIES, SLOT, HOUR, DAY, RUPEE, DEFAULT_SETTINGS, LEGACY_MAKLI, PilotError, Race, settingsOf, cityName, tripCities, requireThat, label, money, moneyFee, phoneNumber, normaliseQr, item, profileEntry, walletEntry, tripEntry, emptyWallet, payModeOf, planActive, planLeft, feeFor, openNow, cleanTrip, dashboard, change, offersFor, earnings, earningsReport
 };
