@@ -171,6 +171,10 @@ function requireLicence(u,now){
 }
 function checkAdmin(actor){requireThat(actor.admin,"Sirf operator yeh kaam kar sakta hai.",403);}
 function openNow(trip,now){return trip.status==="open" && trip.expires>now;}
+// The same "an open request whose window closed is expired" rule the UI uses,
+// against a caller-supplied clock. The operator's booking list is built on the
+// server, so it needs this inside the engine block.
+function statusOfAdmin(t,now){return t.status==="open" && t.expires<=now ? "expired" : t.status;}
 function requireOpen(trip,now){requireThat(openNow(trip,now),"Yeh request ab available nahin hai.",409);}
 function contact(u) {return {name:u.name,phone:u.phone,car:u.car||"",plate:u.plate||""};}
 // Read-only report for GET /api/earnings. Nothing is written, so it runs
@@ -458,9 +462,15 @@ async function mutate(u,actor,type,d,now) {
     const when=instant?now:Number(d.when);
     requireThat(Number.isSafeInteger(when)&&(instant||when>now)&&when<8640000000000000,"Aage ki tareekh aur waqt select karein.");
     const id=newID();
+    // The passenger says how long they need the car. The driver used to give
+    // this estimate at offer time, which meant the person holding the trip had
+    // no say in it; the wallet hold is sized from this number, so it has to be
+    // the passenger's, and it has to exist before any offer arrives.
+    const duration=Number(d.duration??120);
+    requireThat(Number.isSafeInteger(duration)&&duration>=30&&duration<=1440,"Safar ka andaza 30 minute se 24 ghante ke darmiyan likhein.");
     const trip={id,passenger:aid,passengerContact:contact(profile),driver:"",driverContact:null,from,to,
       pickup:label(d.pickup,2,120,"Pickup jagah"),drop:label(d.drop,2,120,"Drop jagah"),instant,when,
-      expires:instant?now+2*HOUR:when+15*60000,offer:money(d.fare),rate:settings.rate,status:"open",fare:null,fee:null};
+      duration,expires:instant?now+2*HOUR:when+15*60000,offer:money(d.fare),rate:settings.rate,status:"open",fare:null,fee:null};
     await u.put(tripEntry(trip));return {id};
   }
   const row=await u.get("trip",String(d.trip||"")),trip=tripCities(value(row,"Booking nahin mili."));
@@ -468,8 +478,9 @@ async function mutate(u,actor,type,d,now) {
     checkDriver(profile);requireLicence(profile,now);requireOpen(trip,now);
     requireThat(trip.passenger!==aid,"Apni booking par offer nahin bhej sakte.");
     const fare=money(d.fare),fee=feeFor(profile,fare,trip.rate,now);
-    const duration=Number(d.duration??180);
-    requireThat(Number.isSafeInteger(duration)&&duration>0&&duration<=1440,"Safar ka andaza 1 se 1440 minute mein likhein.");
+    // The window comes from the trip (the passenger's estimate). An offer is a
+    // price for that window, not a rival claim on the driver's afternoon.
+    const duration=Number(trip.duration||180);
     const w=(await u.get("wallet",aid))?.body||emptyWallet();
     requireThat(fee===0||w.balance-w.held>=fee,"Wallet mein platform fee ke liye balance kam hai.",409);
     const id=trip.id+"."+aid;
@@ -484,14 +495,14 @@ async function mutate(u,actor,type,d,now) {
     const w=(await u.get("wallet",offer.driver))?.body||emptyWallet();
     const fee=feeFor(driver,offer.fare,trip.rate,now);
     requireThat(fee===0||w.balance-w.held>=fee,"Driver ka available balance kam hai. Doosra offer select karein.",409);
-    const start=trip.instant?Math.max(now,trip.when):trip.when, end=start+(offer.duration||180)*60000;
+    const start=trip.instant?Math.max(now,trip.when):trip.when, end=start+Number(trip.duration||180)*60000;
     const overlaps=Object.values(w.slots).some(slot=>{
       const a=typeof slot==="number"?slot:slot.start, b=typeof slot==="number"?slot+180*60000:slot.end;
       return start<b && a<end;
     });
     requireThat(!overlaps&&(!trip.instant||!w.active),"Driver is waqt doosri ride par booked hai.",409);
     await u.put(walletEntry(offer.driver,{...w,held:w.held+fee,slots:{...w.slots,[trip.id]:{start,end}}},now));
-    await u.put(tripEntry({...trip,driver:offer.driver,driverContact:contact(driver),fare:offer.fare,fee,duration:offer.duration||180,status:"booked",pin:newPin(),attempts:0}));
+    await u.put(tripEntry({...trip,driver:offer.driver,driverContact:contact(driver),fare:offer.fare,fee,duration:Number(trip.duration||180),status:"booked",pin:newPin(),attempts:0}));
     return {};
   }
   const passenger=trip.passenger===aid,driver=trip.driver===aid;
@@ -627,6 +638,26 @@ async function dashboard(repo,actor,now=Date.now(),route={}){
     state.driverRoster=verifiedRows.map(brief);
     state.suspended=suspendedRows.map(brief);
     state.rejected=rejectedRows.map(brief);
+    // Every booking on the platform, newest first. The operator is the only
+    // party who has to answer "who is where" when a ride goes wrong, and this
+    // was the one screen the panel never had.
+    const trips=await repo.list("trip",{},300);
+    const people=new Map();
+    for(const r of trips){
+      for(const id of [r.body.passenger,r.body.driver]) if(id&&!people.has(id)) people.set(id,null);
+    }
+    for(const id of people.keys()) people.set(id,(await repo.get("profile",id))?.body||null);
+    const who=(id)=>{const p=people.get(id);return p?{id,name:p.name||"",phone:p.phone||""}:{id,name:"",phone:""};};
+    state.bookings=trips.map(r=>{
+      const t=r.body;
+      return {id:r.id,from:t.from,to:t.to,status:statusOfAdmin(t,now),when:t.when,instant:!!t.instant,
+        duration:Number(t.duration||180),passengers:Number(t.passengers||1),fare:t.fare,offer:t.offer,
+        fee:t.fee,rate:t.rate,pickup:t.pickup||"",drop:t.drop||"",created:r.t,
+        passenger:who(t.passenger),driver:t.driver?who(t.driver):null,
+        endedAt:t.status==="completed"||t.status==="cancelled"?r.t:0};
+    });
+    state.bookingCounts=state.bookings.reduce((acc,b)=>{acc[b.status]=(acc[b.status]||0)+1;return acc;},
+      {"open":0,booked:0,underway:0,completed:0,cancelled:0});
   }
   state.stats=stats?.body||{revenue:0,completed:0};
   // Resolved payment plan: the UI never computes expiry itself.

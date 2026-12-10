@@ -500,6 +500,10 @@ function requireLicence(u,now){
 }
 function checkAdmin(actor){requireThat(actor.admin,"Sirf operator yeh kaam kar sakta hai.",403);}
 function openNow(trip,now){return trip.status==="open" && trip.expires>now;}
+// The same "an open request whose window closed is expired" rule the UI uses,
+// against a caller-supplied clock. The operator's booking list is built on the
+// server, so it needs this inside the engine block.
+function statusOfAdmin(t,now){return t.status==="open" && t.expires<=now ? "expired" : t.status;}
 function requireOpen(trip,now){requireThat(openNow(trip,now),"Yeh request ab available nahin hai.",409);}
 function contact(u) {return {name:u.name,phone:u.phone,car:u.car||"",plate:u.plate||""};}
 // Read-only report for GET /api/earnings. Nothing is written, so it runs
@@ -787,9 +791,15 @@ async function mutate(u,actor,type,d,now) {
     const when=instant?now:Number(d.when);
     requireThat(Number.isSafeInteger(when)&&(instant||when>now)&&when<8640000000000000,"Aage ki tareekh aur waqt select karein.");
     const id=newID();
+    // The passenger says how long they need the car. The driver used to give
+    // this estimate at offer time, which meant the person holding the trip had
+    // no say in it; the wallet hold is sized from this number, so it has to be
+    // the passenger's, and it has to exist before any offer arrives.
+    const duration=Number(d.duration??120);
+    requireThat(Number.isSafeInteger(duration)&&duration>=30&&duration<=1440,"Safar ka andaza 30 minute se 24 ghante ke darmiyan likhein.");
     const trip={id,passenger:aid,passengerContact:contact(profile),driver:"",driverContact:null,from,to,
       pickup:label(d.pickup,2,120,"Pickup jagah"),drop:label(d.drop,2,120,"Drop jagah"),instant,when,
-      expires:instant?now+2*HOUR:when+15*60000,offer:money(d.fare),rate:settings.rate,status:"open",fare:null,fee:null};
+      duration,expires:instant?now+2*HOUR:when+15*60000,offer:money(d.fare),rate:settings.rate,status:"open",fare:null,fee:null};
     await u.put(tripEntry(trip));return {id};
   }
   const row=await u.get("trip",String(d.trip||"")),trip=tripCities(value(row,"Booking nahin mili."));
@@ -797,8 +807,9 @@ async function mutate(u,actor,type,d,now) {
     checkDriver(profile);requireLicence(profile,now);requireOpen(trip,now);
     requireThat(trip.passenger!==aid,"Apni booking par offer nahin bhej sakte.");
     const fare=money(d.fare),fee=feeFor(profile,fare,trip.rate,now);
-    const duration=Number(d.duration??180);
-    requireThat(Number.isSafeInteger(duration)&&duration>0&&duration<=1440,"Safar ka andaza 1 se 1440 minute mein likhein.");
+    // The window comes from the trip (the passenger's estimate). An offer is a
+    // price for that window, not a rival claim on the driver's afternoon.
+    const duration=Number(trip.duration||180);
     const w=(await u.get("wallet",aid))?.body||emptyWallet();
     requireThat(fee===0||w.balance-w.held>=fee,"Wallet mein platform fee ke liye balance kam hai.",409);
     const id=trip.id+"."+aid;
@@ -813,14 +824,14 @@ async function mutate(u,actor,type,d,now) {
     const w=(await u.get("wallet",offer.driver))?.body||emptyWallet();
     const fee=feeFor(driver,offer.fare,trip.rate,now);
     requireThat(fee===0||w.balance-w.held>=fee,"Driver ka available balance kam hai. Doosra offer select karein.",409);
-    const start=trip.instant?Math.max(now,trip.when):trip.when, end=start+(offer.duration||180)*60000;
+    const start=trip.instant?Math.max(now,trip.when):trip.when, end=start+Number(trip.duration||180)*60000;
     const overlaps=Object.values(w.slots).some(slot=>{
       const a=typeof slot==="number"?slot:slot.start, b=typeof slot==="number"?slot+180*60000:slot.end;
       return start<b && a<end;
     });
     requireThat(!overlaps&&(!trip.instant||!w.active),"Driver is waqt doosri ride par booked hai.",409);
     await u.put(walletEntry(offer.driver,{...w,held:w.held+fee,slots:{...w.slots,[trip.id]:{start,end}}},now));
-    await u.put(tripEntry({...trip,driver:offer.driver,driverContact:contact(driver),fare:offer.fare,fee,duration:offer.duration||180,status:"booked",pin:newPin(),attempts:0}));
+    await u.put(tripEntry({...trip,driver:offer.driver,driverContact:contact(driver),fare:offer.fare,fee,duration:Number(trip.duration||180),status:"booked",pin:newPin(),attempts:0}));
     return {};
   }
   const passenger=trip.passenger===aid,driver=trip.driver===aid;
@@ -956,6 +967,26 @@ async function dashboard(repo,actor,now=Date.now(),route={}){
     state.driverRoster=verifiedRows.map(brief);
     state.suspended=suspendedRows.map(brief);
     state.rejected=rejectedRows.map(brief);
+    // Every booking on the platform, newest first. The operator is the only
+    // party who has to answer "who is where" when a ride goes wrong, and this
+    // was the one screen the panel never had.
+    const trips=await repo.list("trip",{},300);
+    const people=new Map();
+    for(const r of trips){
+      for(const id of [r.body.passenger,r.body.driver]) if(id&&!people.has(id)) people.set(id,null);
+    }
+    for(const id of people.keys()) people.set(id,(await repo.get("profile",id))?.body||null);
+    const who=(id)=>{const p=people.get(id);return p?{id,name:p.name||"",phone:p.phone||""}:{id,name:"",phone:""};};
+    state.bookings=trips.map(r=>{
+      const t=r.body;
+      return {id:r.id,from:t.from,to:t.to,status:statusOfAdmin(t,now),when:t.when,instant:!!t.instant,
+        duration:Number(t.duration||180),passengers:Number(t.passengers||1),fare:t.fare,offer:t.offer,
+        fee:t.fee,rate:t.rate,pickup:t.pickup||"",drop:t.drop||"",created:r.t,
+        passenger:who(t.passenger),driver:t.driver?who(t.driver):null,
+        endedAt:t.status==="completed"||t.status==="cancelled"?r.t:0};
+    });
+    state.bookingCounts=state.bookings.reduce((acc,b)=>{acc[b.status]=(acc[b.status]||0)+1;return acc;},
+      {"open":0,booked:0,underway:0,completed:0,cancelled:0});
   }
   state.stats=stats?.body||{revenue:0,completed:0};
   // Resolved payment plan: the UI never computes expiry itself.
@@ -1090,7 +1121,7 @@ const embedded=offlineFile||query.has("android")||/RaahiAndroid\/1/.test(navigat
 const modeKey="raahi.practice.persona", tokenKey="raahi.session";
 // Sessions issued by the retired pair-code flow are meaningless here.
 try{localStorage.removeItem("raahi.pair.session");}catch(e){}
-let practice=query.has("practice")||query.has("try")||query.has("demo"), actorRole=localStorage.getItem(modeKey)||"passenger",db=null, state=null, screen="home", busy=false, tickBusy=false, lastData="",offerList=[],detailId="",draftMode="now",fixRoute=["",""],confirmAction=null,timer,errText="",tripFilter={status:"all",route:"",when:"all"},draft={},manageTab="queue",docView=null,bootFailed=false,epoch=0,planChoice="wallet";
+let practice=query.has("practice")||query.has("try")||query.has("demo"), actorRole=localStorage.getItem(modeKey)||"passenger",db=null, state=null, screen="home", busy=false, tickBusy=false, lastData="",offerList=[],detailId="",draftMode="now",fixRoute=["",""],confirmAction=null,timer,errText="",tripFilter={status:"all",route:"",when:"all"},draft={},manageTab="bookings",docView=null,bookFilter="all",bookQuery="",bootFailed=false,epoch=0,planChoice="wallet";
 if(!Object.prototype.hasOwnProperty.call(PRACTICE_USERS,actorRole))actorRole="passenger";
 const iconPaths={
  home:'<path d="M3.2 10.6 12 3.4l8.8 7.2"/><path d="M5.4 9.5V19a1.6 1.6 0 0 0 1.6 1.6h3.1v-5.2h3.8v5.2H17a1.6 1.6 0 0 0 1.6-1.6V9.5"/>',
@@ -1276,8 +1307,24 @@ function home(){
     field("Drop jagah","drop",{hint:"Misal: bus stand ya ghar ka pata",max:120})+'</div>'+
     '<span class="caption">Kab jana hai?</span><div class="seg"><button type="button" data-mode="now" class="'+(draftMode==="now"?"on":"")+'">Abhi</button><button type="button" data-mode="later" class="'+(draftMode==="later"?"on":"")+'">Advance booking</button></div>'+
     '<div id="whenBox" '+(draftMode==="now"?"hidden":"")+'>'+field("Tareekh aur waqt (Pakistan)","when",{type:"datetime-local",opt:true,val:pktInput(Date.now()+86400000),min:pktInput(Date.now())})+'</div>'+
+    // Hours and minutes, not raw minutes: nobody says "180 minute". The two
+    // boxes are added on submit into the single duration number the engine
+    // stores, so there is one source of truth and no parsing of "3 ghante".
+    '<div class="fields"><label>Gaari kitni dair chahiye?<select name="hours">'+
+      [1,2,3,4,5,6,8,10,12].map(h=>'<option value="'+h+'"'+(h===2?" selected":"")+'>'+h+' ghanta'+(h>1?"y":"")+'</option>').join("")+
+    '</select></label><label>Extra minutes<select name="minutes">'+
+      [0,15,30,45].map(m=>'<option value="'+m+'">'+(m?m+" minute":"Theek poore ghante")+'</option>').join("")+
+    '</select></label></div>'+
     field("Poori gaari ka kiraya (Rs)","fare",{numeric:true,hint:"Apna offer likhein",max:9})+
     '<p class="fees">Kiraya safar ke end par driver ko cash dein.</p>',"Drivers se offers lein")+'</section>';
+}
+// 120 -> "2 ghante", 150 -> "2 ghante 30 minute". Read on every screen that
+// quotes a window, so the words stay the same everywhere.
+function durationText(mins){
+  const m=Math.max(0,Math.round(Number(mins)||0));
+  const h=Math.floor(m/60), r=m%60;
+  if(!h)return r+" minute";
+  return h+" ghanta"+(h>1?"y":"")+(r?" "+r+" minute":"");
 }
 const statusNames={open:"Offers ka intezar",booked:"Booked",underway:"Safar jari hai",completed:"Mukammal",cancelled:"Cancel",expired:"Waqt guzar gaya",pending:"Review mein",approved:"Manzoor",rejected:"Reject"};
 function statusOf(r){return r.status==="open"&&r.expires<=Date.now()?"expired":r.status;}
@@ -1522,13 +1569,16 @@ function detail(){
   const phase=statusOf(r),driverView=!mine&&!assigned;
   let out=go(driverView?"driver":"trips","Wapas","quiet")+head(esc(r.from)+" → "+esc(r.to))+
     '<section class="sheet"><div class="spread">'+badge(phase)+'<b>'+rs(r.fare??r.offer)+'</b></div><div class="flow"><div><b>Rawangi</b> '+esc(time(r.when))+' PKT'+(r.instant?" · Abhi ki request":" · Advance booking")+'</div>'+
-    (r.pickup?'<div><b>Pickup</b> '+esc(r.pickup)+'</div><div><b>Drop</b> '+esc(r.drop)+'</div>':'')+'</div>'+
+    (r.pickup?'<div><b>Pickup</b> '+esc(r.pickup)+'</div><div><b>Drop</b> '+esc(r.drop)+'</div>':'')+
+    (r.duration?'<div><b>Gaari</b> '+esc(durationText(r.duration))+' ke liye</div>':'')+'</div>'+
     ((assigned||driverView)?'<p class="fees">Platform fee '+rate(r.rate)+' · '+rs(r.fee??moneyFee(r.offer,r.rate))+' is kiraye par</p>':'')+
     (r.pin?'<p>Driver ko pickup par yeh PIN dein <b class="pin">'+esc(r.pin)+'</b></p>':'')+'</section>';
   // While it is still open, the fastest way to get an offer is the group that
   // already has the drivers in it. One tap puts the booking there.
   if(mine&&phase==="open")out+='<div class="actions">'+action("shareBooking","Driver ko WhatsApp par bhejein","secondary",'data-id="'+esc(r.id)+'"')+'</div>';
-  if(driverView&&phase==="open")out+='<section class="sheet"><h2>Apna kiraya bhejein</h2>'+form("offer",field("Poori gaari ka offer (Rs)","fare",{val:(r.myQuote||r.offer)/100,numeric:true,max:9})+field("Gaari kitni dair masroof hogi? (minutes)","duration",{val:180,numeric:true,max:4})+'<p id="quoteFee" class="fees">Is offer ki fee '+rs(moneyFee(r.myQuote||r.offer,r.rate))+'</p>',r.myQuote?"Offer update karein":"Offer bhejein")+'</section>';
+  if(driverView&&phase==="open")out+='<section class="sheet"><h2>Apna kiraya bhejein</h2>'+
+    '<p class="info">Passenger ne gaari '+esc(durationText(r.duration||180))+' ke liye maangi hai. Aap us poore waqt ka ek kiraya dein.</p>'+
+    form("offer",field("Poori gaari ka offer (Rs)","fare",{val:(r.myQuote||r.offer)/100,numeric:true,max:9})+'<p id="quoteFee" class="fees">Is offer ki fee '+rs(moneyFee(r.myQuote||r.offer,r.rate))+'</p>',r.myQuote?"Offer update karein":"Offer bhejein")+'</section>';
   if(mine&&phase==="open"){
     out+='<section><div class="spread"><h2>Driver offers</h2>'+action("refresh","Refresh","quiet")+'</div>'+
       (offerList.length?offerList.map(x=>'<div class="card"><div class="spread"><h3>'+esc(x.name)+'</h3><b>'+rs(x.fare)+'</b></div><p>'+esc(x.car)+' · '+esc(x.plate)+' · '+esc(x.duration||180)+' min ka andaza</p>'+ratingLine(x.rating,x.ratingCount)+'<div class="actions">'+action("choose","Yeh driver chunein","primary",'data-id="'+esc(x.driver)+'"')+'</div></div>').join(""):empty("Drivers ke offers yahan aayenge. Screen khuli ho to yeh khud update hoti hai."))+'</section>';
@@ -1613,14 +1663,16 @@ function docViewer(doc){
 // The operator panel. Tabs rather than one long scroll: the review queue is the
 // only part an operator opens every day, so it gets its own tab and everything
 // else stays out of the way.
-const MANAGE_TABS=[["queue","Documents"],["drivers","Drivers"],["money","Money"],["settings","Settings"]];
+const MANAGE_TABS=[["bookings","Bookings"],["queue","Documents"],["drivers","Drivers"],["money","Money"],["settings","Settings"]];
 function manage(){
   if(!state.admin)return head("Access nahin hai");
   const tab=manageTab&&MANAGE_TABS.some(t=>t[0]===manageTab)?manageTab:"queue";
-  const body={queue:manageQueue,drivers:manageDrivers,money:manageMoney,settings:manageSettings}[tab]();
+  const body={bookings:manageBookings,queue:manageQueue,drivers:manageDrivers,money:manageMoney,settings:manageSettings}[tab]();
   return head("Operator panel","Documents ki tasdeeq, drivers, paisa aur settings.")+
     '<div class="chips mgtabs">'+MANAGE_TABS.map(([id,label])=>{
-      const count=id==="queue"?state.applications.length:id==="drivers"?state.suspended.length:0;
+      const counts=state.bookingCounts||{};
+      const count=id==="queue"?state.applications.length:id==="drivers"?state.suspended.length:
+        id==="bookings"?((counts.open||0)+(counts.booked||0)+(counts.underway||0)):0;
       return '<button type="button" data-managetab="'+id+'" class="'+(tab===id?"on":"")+'">'+label+
         (count?' <b class="dot">'+count+'</b>':'')+'</button>';
     }).join("")+'</div>'+
@@ -1679,6 +1731,47 @@ function manageDrivers(){
       (rejected.length?rejected.map(d=>row(d,"rejected")).join(""):empty("Kuch nahin."))+'</section>';
 }
 
+// Operator → Bookings. The one screen that answers "what is happening right
+// now": every trip, who is on it, and at what stage.
+//
+// Filters are chips rather than a form because the operator is usually holding
+// a phone in one hand and talking to a driver with the other.
+function manageBookings(){
+  const all=state.bookings||[];
+  const counts=state.bookingCounts||{};
+  const filter=bookFilter||"all";
+  const q=(bookQuery||"").toLowerCase();
+  const chip=(k,label)=>{
+    const n=k==="all"?all.length:(counts[k]||0);
+    return '<button type="button" data-bookfilter="'+k+'" class="'+(filter===k?"on":"")+'">'+label+(n?' <b>'+n+'</b>':'')+'</button>';
+  };
+  const rows=all.filter(b=>{
+    if(filter!=="all"&&b.status!==filter)return false;
+    if(!q)return true;
+    // One search box for both parties: the operator has a name or a number,
+    // rarely both, and never remembers a trip id.
+    return [b.id,b.from,b.to,b.passenger.name,b.passenger.phone,(b.driver&&b.driver.name)||"",(b.driver&&b.driver.phone)||""]
+      .some(v=>String(v||"").toLowerCase().includes(q));
+  });
+  const head_='<div class="chips">'+chip("all","Sab")+chip("open","Khuli")+chip("booked","Confirm")+
+    chip("underway","Chal rahi")+chip("completed","Mukammal")+chip("cancelled","Cancel")+'</div>'+
+    '<label class="search"><input name="bookSearch" value="'+esc(state.bookQuery||"")+'" placeholder="Naam, number ya booking ID" maxlength="40" autocomplete="off"></label>';
+  if(!rows.length)return head_+'<section class="sheet">'+empty(all.length?"Is filter par koi booking nahin.":"Abhi koi booking nahin hui.")+'</section>';
+  return head_+rows.map(b=>{
+    const when=b.when?new Date(Number(b.when)).toLocaleString("en-GB",{timeZone:"Asia/Karachi",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}):"";
+    const money=b.status==="completed"?rs(b.fare||0):(b.status==="open"?rs(b.offer||0)+" maanga":rs(b.fare||b.offer||0));
+    const drv=b.driver
+      ? '<div class="who"><b>'+esc(b.driver.name||"Driver")+'</b> <a href="tel:'+esc(b.driver.phone)+'">'+esc(b.driver.phone)+'</a></div>'
+      : '<p class="info">Driver abhi select nahin hua.</p>';
+    return '<article class="card"><div class="spread"><h3>'+esc(b.from)+' <span class="muted">→</span> '+esc(b.to)+'</h3>'+badge(b.status)+'</div>'+
+      '<p class="info">'+esc(b.instant?"Abhi":when)+' · '+esc(durationText(b.duration))+' · '+esc(b.passengers)+' sawari · <b>'+money+'</b></p>'+
+      (b.pickup?'<p class="info">'+esc(b.pickup)+' → '+esc(b.drop)+'</p>':'')+
+      '<div class="who"><b>'+esc(b.passenger.name||"Passenger")+'</b> <a href="tel:'+esc(b.passenger.phone)+'">'+esc(b.passenger.phone)+'</a></div>'+
+      drv+
+      '<p class="info"><span class="muted">ID</span> '+esc(b.id)+(b.fee?' · fee '+rs(b.fee):'')+(b.rate?' · '+rate(b.rate):'')+'</p>'+
+    '</article>';
+  }).join("");
+}
 function manageMoney(){
   return '<section class="sheet"><h2>Top-up approvals</h2>'+(state.pending.length?state.pending.map(t=>'<div class="ledger"><div class="spread"><b>'+esc(t.name)+'</b><b>'+rs(t.amount)+'</b></div><p>Reference '+esc(t.reference)+'</p><p class="info">Payment apne record mein dekh kar approve karein.</p><div class="actions">'+reviewButtons("topupReview",t.id)+'</div></div>').join(""):empty("Koi payment pending nahin hai."))+'</section>'+
     '<section class="sheet"><h2>Commission</h2>'+
@@ -1780,7 +1873,10 @@ document.addEventListener("submit",e=>{
   d.trip=detailId;
   await runChange("rate",{trip:detailId,stars:Number(d.stars),comment:d.comment||""},"Shukriya! Aapki rating save ho gayi.",()=>{});
   return;}
- if(name==="book"){d.mode=draftMode;if(d.mode==="later"){d.when=new Date(d.when+"+05:00").getTime();if(!Number.isFinite(d.when))throw Error("Tareekh aur waqt select karein.");}
+ if(name==="book"){
+  d.mode=draftMode;if(d.mode==="later"){d.when=new Date(d.when+"+05:00").getTime();if(!Number.isFinite(d.when))throw Error("Tareekh aur waqt select karein.");}
+  // Two boxes become one number the engine understands.
+  d.duration=Number(d.hours||2)*60+Number(d.minutes||0);
   await runChange("book",d,"Request drivers ko bhej di gayi.",r=>{detailId=r.id;screen="detail";keepPage();});return;}
  if(name==="settings"){d.qr=state.settings.qr||"";d.dayRate=d.dayRate||(state.settings.dayRate/100);}
  if(name==="qr"){await runChange("settings",{percent:state.settings.rate/100,payment:state.settings.payment,dayRate:state.settings.dayRate/100,groupLink:state.settings.groupLink||"",qr:d.qr},"QR code save ho gaya.");return;}
@@ -1805,6 +1901,7 @@ document.addEventListener("submit",e=>{
 document.addEventListener("click",e=>{
  const b=e.target.closest("button");if(!b)return;
  if(b.dataset.managetab){manageTab=b.dataset.managetab;render();window.scrollTo(0,0);return;}
+ if(b.dataset.bookfilter){bookFilter=b.dataset.bookfilter;render();return;}
  if(b.dataset.filter){
    const kind=b.dataset.filter,value=b.dataset.value||"";
    if(kind==="clear")tripFilter={status:"all",route:"",when:"all"};
@@ -1943,6 +2040,12 @@ document.addEventListener("input",e=>{
  if(e.target.name==="tripSearch"){tripFilter.route=e.target.value.trim();
    if(screen==="trips"){const at=e.target.selectionStart;render();
      const again=main.querySelector('input[name="tripSearch"]');
+     if(again){again.focus();try{again.setSelectionRange(at,at);}catch(_){/* unsupported */}}}
+   return;}
+ // Same live search on the operator's booking list, with the same caret fix.
+ if(e.target.name==="bookSearch"){bookQuery=e.target.value.trim().toLowerCase();
+   if(screen==="manage"){const at=e.target.selectionStart;render();
+     const again=main.querySelector('input[name="bookSearch"]');
      if(again){again.focus();try{again.setSelectionRange(at,at);}catch(_){/* unsupported */}}}
    return;}
  if(e.target.name==="fare"&&screen==="detail"){const r=state.open.find(t=>t.id===detailId);if(r){const v=Number(e.target.value);document.getElementById("quoteFee").textContent=v>0?"Is offer ki fee "+rs(moneyFee(Math.round(v*100),r.rate)):"";}}});
