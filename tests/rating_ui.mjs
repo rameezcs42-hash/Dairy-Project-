@@ -16,7 +16,7 @@ const dom = new JSDOM(html,{url:"file:///android_asset/start.html",runScripts:"d
 const w=dom.window,d=w.document;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 await sleep(900);
-[...d.querySelectorAll("button")].find(b=>/practice/i.test(b.textContent)).click();
+[...d.querySelectorAll('button[data-action="practice"]')].pop().click();
 await sleep(900);
 let pass=0,fail=0;
 const ok=(c,m)=>{ if(c){pass++;console.log("  ✅ "+m);} else {fail++;console.log("  ❌ "+m);} };

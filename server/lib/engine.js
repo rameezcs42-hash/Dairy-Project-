@@ -13,7 +13,7 @@ function tripCities(r) { return {...r,from:cityName(r.from),to:cityName(r.to)}; 
 const RUPEE = 100;
 const HOUR = 3600000;
 const DAY = 86400000;
-const DEFAULT_SETTINGS = { rate:800, payment:"", dayRate:50000, qr:"" };
+const DEFAULT_SETTINGS = { rate:800, payment:"", dayRate:50000, qr:"", groupLink:"" };
 // Settings written by older versions may miss the newer keys.
 function settingsOf(s){return {...DEFAULT_SETTINGS,...(s||{})};}
 const SLOT = "settings";
@@ -402,7 +402,12 @@ async function mutate(u,actor,type,d,now) {
     // Per-day rate is optional so older settings forms keep working.
     const dayRate=d.dayRate===undefined?settings.dayRate:money(d.dayRate);
     const qr=normaliseQr(d.qr===undefined?settings.qr:d.qr);
-    await u.put(item("config",SLOT,{rate,payment,dayRate,qr}));return {};
+    // The group link is optional and must never be able to hurt anything: only
+    // an https URL is stored, so a javascript: string pasted into the box is
+    // dropped instead of becoming a link someone taps.
+    const grouplink=d.groupLink===undefined?settings.groupLink:String(d.groupLink||"").trim();
+    const groupLink=/^https:\/\/[^\s]{6,200}$/.test(grouplink)?grouplink:(d.groupLink===undefined?settings.groupLink||"":"" );
+    await u.put(item("config",SLOT,{rate,payment,dayRate,qr,groupLink}));return {};
   }
   if(type==="topup"){
     checkDriver(profile);const amt=money(d.amount);

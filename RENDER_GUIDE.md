@@ -158,6 +158,31 @@ Key   : DATABASE_URL
 Value : postgresql://...   ← Neon se copy kiya hua
 ```
 
+**Aur teen (optional magar strong recommendation) — notification ke liye:**
+
+```
+Key   : VAPID_PUBLIC_KEY
+Value : <npx web-push generate-vapid-keys se>
+```
+
+```
+Key   : VAPID_PRIVATE_KEY
+Value : <usi command se, PRIVATE kabhi commit na karein>
+```
+
+```
+Key   : VAPID_SUBJECT
+Value : mailto:aapka@email.com
+```
+
+In ke baghair app chalti rehti hai — bas nai booking par driver ko phone
+notification nahin bajegi (app khuli ho to 4 second mein khud update ho jati hai).
+Keys **ek dafa** generate karein aur unhi ko re-use karein; badalne par purane
+subscriptions mar jayenge aur har driver ko dobara "Notification on karein"
+dabana padega.
+
+`npx web-push generate-vapid-keys` — 10 second, koi account nahin chahiye.
+
 6. **Create Web Service**
 
 **Screenshot kya dikhega:** "Your service is live 🎉" aur URL

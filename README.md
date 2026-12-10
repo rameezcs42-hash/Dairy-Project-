@@ -1,4 +1,4 @@
-# Sawari Sindh 1.8
+# Sawari Sindh 1.9
 
 Karachi, Thatta, Makli aur Hyderabad ke darmiyan poori gaari ki booking. Do hisse:
 
@@ -109,6 +109,63 @@ wajah dikhata hai aur driver platform ko fee ka hisaab.
 | Print | `window.print()` — print stylesheet sirf raseed chhaapta hai |
 
 `GET /api/receipt/:id` par bhi milti hai.
+
+## Booking ki khabar aur share link (1.9)
+
+Group mein booking daalne se driver ko pata nahin chalta tha jab tak app kholi na
+jaye. Do cheezein ise theek karti hain.
+
+### 1. Notification — app band ho to bhi
+
+Driver ke account screen par **"Notification on karein"** ka button hai (sirf
+verified drivers ko dikhta hai). Dabaane par:
+
+```
+Browser permission → Push subscription → server par save
+                                            ↓
+                            nai booking par har verified driver ko push
+```
+
+- **Sirf verified drivers** ko jati hai. Jo abhi review mein hain, unhein nahin.
+- **Corridor filter**: driver ne agar apna rasta (cityFrom/cityTo) set kiya hai to
+  sirf usi raste ki bookings aati hain.
+- **Ek booking = ek notification.** `tag` trip id par set hai, is liye teen phone
+  wale driver ko teen notification nahin milti.
+- **App band ho to bhi aati hai** — `sw.js` service worker Android mein zinda
+  rehta hai.
+- Notification par tap karne se seedha **Driver screen** khulti hai.
+
+**Setup (optional):** `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` env variables.
+In ke baghair app chalti rehti hai, bas push bhejne ki koshish hi nahin hoti —
+`tests/push.mjs` isi no-op raste ko test karta hai taake keys bhoolne se koi
+booking fail na ho.
+
+### 2. "Driver ko WhatsApp par bhejein"
+
+Open booking ki tafseel par ek button hai. Ek tap par booking ka text WhatsApp
+share sheet mein chala jata hai:
+
+```
+Sawari Sindh booking
+Karachi se Thatta
+Waqt: 08/12/2026, 07:00
+Kiraya: Rs 1500
+Sawari: 3
+Offer dene ke liye: https://...
+Booking ID: t-4821
+```
+
+Operator Settings mein **group link** daal dein to woh bhi message mein shamil ho
+jata hai. Yeh free hai — koi API, koi per-message charge nahin.
+
+### 3. Naye user ke liye ek tap
+
+Welcome screen ab do hisson mein hai: pehle **"Booking form kholein (bina
+account)"**, phir account. `?practice=1`, `?try=1` ya `?demo=1` se seedha booking
+form khulta hai — WhatsApp group mein share karne ke liye yahi link behtar hai,
+kyunke us par install bhi nahin karna parta.
+
+Polling 12s se **4s** kar di: nai booking char second mein dikh jati hai.
 
 ## Driver documents aur verification (1.8)
 

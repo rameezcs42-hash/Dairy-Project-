@@ -14,6 +14,7 @@
 //   GET  /api/offers?trip=ID                                -> driver offers
 import http from "node:http";
 import { readFile, stat } from "node:fs/promises";
+import * as push from "./lib/push.mjs";
 import { join, extname, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
@@ -224,6 +225,46 @@ async function deleteAccount(req, res) {
   json(res, 200, { ok: true });
 }
 
+// Every verified driver on this corridor gets a push. The booking result only
+// carries ids and cities, so the trip is re-read to get the fare and passenger
+// count the notification line shows.
+async function notifyDrivers(booking) {
+  if (!push.enabled) return;
+  const trip = (await store.get("trip", booking.id))?.body;
+  if (!trip) return;
+  const profiles = await store.list("profile", { s: "verified" }, 500);
+  const rows = [];
+  for (const r of profiles) {
+    if (r.id === trip.p) continue;
+    // Same corridor filter as the dashboard: a Lahore driver should not be
+    // pinged about a Karachi booking, and every push counts against the daily
+    // budget the browser gives the app.
+    const cities = [engine.cityName(trip.from), engine.cityName(trip.to)];
+    const mine = [engine.cityName(r.body.cityFrom || ""), engine.cityName(r.body.cityTo || "")];
+    if (mine[0] || mine[1]) {
+      if (!cities.includes(mine[0]) && !cities.includes(mine[1])) continue;
+    }
+    rows.push(r.id);
+  }
+  if (!rows.length) return;
+  const subs = [];
+  for (const id of rows) {
+    const list = await store.list("pushsub", { p: id, s: "on" }, 10);
+    for (const row of list) if (row.body && row.body.endpoint) subs.push({ row, sub: row.body });
+  }
+  const result = await push.send(subs.map(s => s.sub), push.bookingPayload(trip));
+  // Drop subscriptions the push service reported as dead, so a driver who
+  // reinstalled the app does not keep a silent failed send in every fan-out.
+  if (result.gone.length) {
+    // 404/410 means that browser threw the subscription away (app reinstalled,
+    // permission revoked). Flip it off so the next booking does not try again.
+    for (const entry of subs) {
+      if (!result.gone.includes(entry.sub.endpoint)) continue;
+      await store.commit([{ kind: "pushsub", id: entry.row.id, row: entry.row }], [push.offRow(entry.row.p, entry.sub.endpoint)]);
+    }
+  }
+}
+
 // Role checks that must happen before any lookup. The engine repeats them with
 // the same rules - this is defence in depth, not a replacement.
 async function preAuthorise(actor, type, input) {
@@ -294,6 +335,10 @@ async function routes(req, res, url) {
     await preAuthorise(actor, type, body.input ?? {});
     // Anything privileged (settings, approvals) is still admin-gated in the engine.
     const result = await engine.change(store, actor, type, body.input ?? {}, key);
+    // A new booking is the one event worth waking every driver up for. This runs
+    // after the response path is decided and swallows its own errors: a failed
+    // notification must never turn a confirmed booking into an error.
+    if (type === "book" && result && result.id) notifyDrivers(result).catch(() => {});
     return json(res, 200, result);
   }
 
@@ -320,8 +365,40 @@ async function routes(req, res, url) {
     return json(res, 200, await engine.offersFor(store, actor, trip));
   }
 
+  if (url.pathname === "/api/push/key" && req.method === "GET") {
+    return json(res, 200, { key: push.publicKey(), enabled: push.enabled });
+  }
+
+  if (url.pathname === "/api/push/subscribe" && req.method === "POST") {
+    const actor = await actorFor(req);
+    const body = await readBody(req);
+    if (!push.validSubscription(body.subscription)) {
+      return json(res, 400, { error: "Subscription ghalat hai." });
+    }
+    const row = push.subscriptionRow(actor.id, body.subscription);
+    const existing = await store.get("pushsub", row.id);
+    // store.commit() wants reads as {kind, id, row}. Handing it the bare row
+    // made read.row undefined, so the revision check saw "no row" and threw
+    // Race on every re-subscribe.
+    await store.commit(existing ? [{ kind: "pushsub", id: row.id, row: existing }] : [], [row]);
+    return json(res, 200, { subscribed: true });
+  }
+
+  if (url.pathname === "/api/push/unsubscribe" && req.method === "POST") {
+    const actor = await actorFor(req);
+    const body = await readBody(req);
+    const endpoint = body && body.endpoint;
+    if (!endpoint) return json(res, 400, { error: "Endpoint chahiye." });
+    const id = push.subscriptionId(actor.id, endpoint);
+    const existing = await store.get("pushsub", id);
+    if (existing) {
+      await store.commit([{ kind: "pushsub", id, row: existing }], [push.offRow(actor.id, endpoint)]);
+    }
+    return json(res, 200, { subscribed: false });
+  }
+
   if (url.pathname === "/api/health") {
-    return json(res, 200, { ok: true, cities: engine.CITIES });
+    return json(res, 200, { ok: true, cities: engine.CITIES, push: push.enabled });
   }
 
   // The app itself ships inside the APK. Serving the same file from /app lets a

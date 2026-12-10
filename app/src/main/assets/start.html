@@ -332,7 +332,7 @@ nav button:active{background:#eef8f2}
 <script>const LIVE_ORIGIN = "https://api.sawarisindh.pk";
 // The APK is served by the same host, so one link gives a rider everything.
 // Must match versionName in app/build.gradle and the filename the server serves.
-const APK_VERSION = "1.8";
+const APK_VERSION = "1.9";
 const APK_URL = LIVE_ORIGIN + "/Sawari-Sindh-" + APK_VERSION + ".apk";
 const CITIES = ["Karachi","Thatta","Makli","Hyderabad"];
 // The original pilot stored Makli under this spelling. Keep older bookings readable.
@@ -342,7 +342,7 @@ function tripCities(r) { return {...r,from:cityName(r.from),to:cityName(r.to)}; 
 const RUPEE = 100;
 const HOUR = 3600000;
 const DAY = 86400000;
-const DEFAULT_SETTINGS = { rate:800, payment:"", dayRate:50000, qr:"" };
+const DEFAULT_SETTINGS = { rate:800, payment:"", dayRate:50000, qr:"", groupLink:"" };
 // Settings written by older versions may miss the newer keys.
 function settingsOf(s){return {...DEFAULT_SETTINGS,...(s||{})};}
 const SLOT = "settings";
@@ -731,7 +731,12 @@ async function mutate(u,actor,type,d,now) {
     // Per-day rate is optional so older settings forms keep working.
     const dayRate=d.dayRate===undefined?settings.dayRate:money(d.dayRate);
     const qr=normaliseQr(d.qr===undefined?settings.qr:d.qr);
-    await u.put(item("config",SLOT,{rate,payment,dayRate,qr}));return {};
+    // The group link is optional and must never be able to hurt anything: only
+    // an https URL is stored, so a javascript: string pasted into the box is
+    // dropped instead of becoming a link someone taps.
+    const grouplink=d.groupLink===undefined?settings.groupLink:String(d.groupLink||"").trim();
+    const groupLink=/^https:\/\/[^\s]{6,200}$/.test(grouplink)?grouplink:(d.groupLink===undefined?settings.groupLink||"":"" );
+    await u.put(item("config",SLOT,{rate,payment,dayRate,qr,groupLink}));return {};
   }
   if(type==="topup"){
     checkDriver(profile);const amt=money(d.amount);
@@ -1085,7 +1090,7 @@ const embedded=offlineFile||query.has("android")||/RaahiAndroid\/1/.test(navigat
 const modeKey="raahi.practice.persona", tokenKey="raahi.session";
 // Sessions issued by the retired pair-code flow are meaningless here.
 try{localStorage.removeItem("raahi.pair.session");}catch(e){}
-let practice=query.has("practice"), actorRole=localStorage.getItem(modeKey)||"passenger",db=null, state=null, screen="home", busy=false, tickBusy=false, lastData="",offerList=[],detailId="",draftMode="now",fixRoute=["",""],confirmAction=null,timer,errText="",tripFilter={status:"all",route:"",when:"all"},draft={},manageTab="queue",docView=null,bootFailed=false,epoch=0,planChoice="wallet";
+let practice=query.has("practice")||query.has("try")||query.has("demo"), actorRole=localStorage.getItem(modeKey)||"passenger",db=null, state=null, screen="home", busy=false, tickBusy=false, lastData="",offerList=[],detailId="",draftMode="now",fixRoute=["",""],confirmAction=null,timer,errText="",tripFilter={status:"all",route:"",when:"all"},draft={},manageTab="queue",docView=null,bootFailed=false,epoch=0,planChoice="wallet";
 if(!Object.prototype.hasOwnProperty.call(PRACTICE_USERS,actorRole))actorRole="passenger";
 const iconPaths={
  home:'<path d="M3.2 10.6 12 3.4l8.8 7.2"/><path d="M5.4 9.5V19a1.6 1.6 0 0 0 1.6 1.6h3.1v-5.2h3.8v5.2H17a1.6 1.6 0 0 0 1.6-1.6V9.5"/>',
@@ -1156,6 +1161,45 @@ async function api(path,input){
   let out;try{out=await response.json();}catch{throw new Error("Service se jawab nahin mila.");}
   if(!response.ok){const e=new Error(out.error||"Request poori nahin hui.");e.status=response.status;throw e;}return out;
 }
+// --- notifications -------------------------------------------------------
+// A driver parked on the road cannot watch the screen. This subscribes the
+// device once (after login, never in practice mode) and the server pushes a
+// line for every new booking on the corridor.
+const PUSH_KEY="raahi.push.on";
+function pushSupported(){return !practice&&!offlineFile&&"serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window;}
+function urlB64ToUint8Array(base64){
+  const pad="=".repeat((4-base64.length%4)%4);
+  const raw=atob((base64+pad).replace(/-/g,"+").replace(/_/g,"/"));
+  const out=new Uint8Array(raw.length);
+  for(let i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);
+  return out;
+}
+async function enablePush(){
+  if(!pushSupported())return {ok:false,why:"Is device par notification support nahin hai."};
+  const permission=await Notification.requestPermission();
+  if(permission!=="granted")return {ok:false,why:"Notification ki ijazat nahin mili. Phone ki settings se on karein."};
+  const {key}=await api("push/key");
+  if(!key)return {ok:false,why:"Server par notification set nahin hua."};
+  const reg=await navigator.serviceWorker.register((LIVE_ORIGIN||"")+"/sw.js");
+  await navigator.serviceWorker.ready;
+  let sub=await reg.pushManager.getSubscription();
+  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlB64ToUint8Array(key)});
+  await api("push/subscribe",{subscription:sub.toJSON()});
+  localStorage.setItem(PUSH_KEY,"1");
+  return {ok:true};
+}
+async function disablePush(){
+  localStorage.removeItem(PUSH_KEY);
+  if(!pushSupported())return {ok:true};
+  try{
+    const reg=await navigator.serviceWorker.getRegistration();
+    const sub=reg&&await reg.pushManager.getSubscription();
+    if(sub){await api("push/unsubscribe",{endpoint:sub.endpoint}).catch(()=>{});await sub.unsubscribe();}
+  }catch(e){}
+  return {ok:true};
+}
+function pushOn(){return localStorage.getItem(PUSH_KEY)==="1";}
+
 async function reload(redraw=true){
   const version=++epoch;
   const route={from:fixRoute[0],to:fixRoute[1]};
@@ -1209,11 +1253,16 @@ function welcome(){
         field("Pakistani mobile number","phone",{type:"tel",hint:"03xx xxxxxxx",max:17,auto:"tel"})+
         '<label>4 digit PIN<input name="pin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="current-password" required placeholder="Aapka PIN"></label>',
         "Sign in karein");
+  // Two doors, and the sample one is first. Someone who tapped a link in a
+  // WhatsApp group wants to see the booking screen, not read a sign-up form;
+  // the account can come after they have decided they like it.
   return '<section class="hero"><h1>Shehar se shehar,<br>poori gaari book karein.</h1><p>Apna pickup, waqt aur kiraya dein. Driver ka offer pasand aaye to ride confirm karein.</p>'+routeStrip()+'</section>'+
+    '<section class="sheet"><h2>Pehle form dekhein</h2>'+
+    '<p class="sub">Bina account booking form kholein aur apne raste ka kiraya dekhein. Pasand aaye to ek minute mein account bana lein.</p>'+
+    '<div class="actions">'+action("practice","Booking form kholein (bina account)","primary")+'</div></section>'+
     '<section class="sheet"><h2>'+(authMode==="register"?"Naya account banayein":"Sawari Sindh mein khush aamdeed")+'</h2>'+
     '<p class="sub">'+(authMode==="register"?"Sirf mobile number aur ek PIN. Do minute ka kaam.":"Apna mobile number aur PIN daal kar sign in karein.")+'</p>'+
-    authSwitch()+body+
-    '<div class="actions">'+action("practice","Bina account practice mode","quiet")+'</div></section>';
+    authSwitch()+body+'</section>';
 }
 function onboard(){return head("Apna profile banayein","Booking confirm hone par aapka mobile number doosri taraf nazar aayega.")+
   '<section class="sheet">'+profileForm()+'</section>';}
@@ -1476,6 +1525,9 @@ function detail(){
     (r.pickup?'<div><b>Pickup</b> '+esc(r.pickup)+'</div><div><b>Drop</b> '+esc(r.drop)+'</div>':'')+'</div>'+
     ((assigned||driverView)?'<p class="fees">Platform fee '+rate(r.rate)+' · '+rs(r.fee??moneyFee(r.offer,r.rate))+' is kiraye par</p>':'')+
     (r.pin?'<p>Driver ko pickup par yeh PIN dein <b class="pin">'+esc(r.pin)+'</b></p>':'')+'</section>';
+  // While it is still open, the fastest way to get an offer is the group that
+  // already has the drivers in it. One tap puts the booking there.
+  if(mine&&phase==="open")out+='<div class="actions">'+action("shareBooking","Driver ko WhatsApp par bhejein","secondary",'data-id="'+esc(r.id)+'"')+'</div>';
   if(driverView&&phase==="open")out+='<section class="sheet"><h2>Apna kiraya bhejein</h2>'+form("offer",field("Poori gaari ka offer (Rs)","fare",{val:(r.myQuote||r.offer)/100,numeric:true,max:9})+field("Gaari kitni dair masroof hogi? (minutes)","duration",{val:180,numeric:true,max:4})+'<p id="quoteFee" class="fees">Is offer ki fee '+rs(moneyFee(r.myQuote||r.offer,r.rate))+'</p>',r.myQuote?"Offer update karein":"Offer bhejein")+'</section>';
   if(mine&&phase==="open"){
     out+='<section><div class="spread"><h2>Driver offers</h2>'+action("refresh","Refresh","quiet")+'</div>'+
@@ -1638,7 +1690,9 @@ function manageSettings(){
   return '<section class="sheet"><h2>Fee aur payment details</h2>'+form("settings",
       field("Commission fee — nayi bookings (%)","percent",{val:state.settings.rate/100,numeric:true,max:6})+
       field("Fixed per-day rate (Rs)","dayRate",{val:state.settings.dayRate/100,numeric:true,max:9,hint:"Misal: 500"})+
-      '<label>Driver ko top-up kaise karna hai?<textarea name="payment" maxlength="260" placeholder="Payment ka tareeqa aur receipt reference ki hidayaat">'+esc(state.settings.payment)+'</textarea></label>',
+      '<label>Driver ko top-up kaise karna hai?<textarea name="payment" maxlength="260" placeholder="Payment ka tareeqa aur receipt reference ki hidayaat">'+esc(state.settings.payment)+'</textarea></label>'+
+      '<label>WhatsApp group ka link (optional)<input name="groupLink" maxlength="200" value="'+esc(state.settings.groupLink||"")+'" placeholder="https://chat.whatsapp.com/..." autocomplete="off"></label>'+
+      '<p class="caption">Yeh link passenger ke “Driver ko WhatsApp par bhejein” button ke sath jata hai, taake booking seedha group mein pahunche.</p>',
       "Settings save karein")+'</section>'+
     '<section class="sheet"><h2>Payment QR code</h2><p class="sub">Yeh QR driver ke wallet screen par dikhta hai.</p>'+
       '<div class="qr-wrap">'+qrImage(state.settings.qr)+'</div>'+
@@ -1652,8 +1706,17 @@ function manageSettings(){
 function reviewButtons(act,id){return action("review","Approve","primary",'data-kind="'+act+'" data-id="'+esc(id)+'" data-yes="1"')+action("review","Reject","secondary",'data-kind="'+act+'" data-id="'+esc(id)+'" data-yes="0"');}
 function account(){
   const danger=practice?"":'<div class="card"><h3>Account hataayein</h3><p class="sub">Aap ka profile, wallet aur history mita di jayegi. Yeh wapas nahin ho sakta.</p>'+action("deleteAccount","Account delete karein","danger")+'</div>';
+  // Drivers care about this; passengers never need it. Shown only when the
+  // browser can actually deliver a push, so a desktop without support does not
+  // get a button that cannot work.
+  const notify=(!practice&&pushSupported()&&driverStateOf(state.me)==="verified")?
+    '<div class="card"><h3>Booking ki khabar</h3><p class="sub">'+
+    (pushOn()?"Notification on hai. Nai booking par phone bajega.":"App band ho to bhi booking ki khabar mile. Ise on karein.")+
+    '</p>'+action(pushOn()?"pushOff":"pushOn",pushOn()?"Notification band karein":"Notification on karein",pushOn()?"secondary":"primary")+
+    '</div>':"";
   return head("Mera account")+
     (state.admin?'<div class="card spread"><h3>Operator controls</h3>'+go("manage","Panel kholein","primary")+'</div>':'')+
+    notify+
     '<section class="sheet">'+profileForm()+'</section>'+
     '<div class="actions">'+(practice?action("leavePractice","Practice band karein"):action("logout","Sign out","secondary"))+'</div>'+
     danger;
@@ -1691,6 +1754,10 @@ async function startPractice(){
  screen=actorRole==="driver"?"driver":actorRole==="operator"?"manage":"home";await reload();
 }
 async function boot(){
+ // Opening from a notification must land on the bookings, not on the home
+ // screen, or the driver taps a notification and then has to find the trip.
+ const fromPush=query.has("trip")||query.has("notify");
+ if(fromPush&&!practice&&!offlineFile){screen="driver";}
  try{if(practice)await startPractice();else if(offlineFile)render();else await reload();}
  catch(e){if(e.status===401){state=null;localStorage.removeItem(tokenKey);}else{bootFailed=true;errText=e.message;}render();}
 }
@@ -1716,7 +1783,7 @@ document.addEventListener("submit",e=>{
  if(name==="book"){d.mode=draftMode;if(d.mode==="later"){d.when=new Date(d.when+"+05:00").getTime();if(!Number.isFinite(d.when))throw Error("Tareekh aur waqt select karein.");}
   await runChange("book",d,"Request drivers ko bhej di gayi.",r=>{detailId=r.id;screen="detail";keepPage();});return;}
  if(name==="settings"){d.qr=state.settings.qr||"";d.dayRate=d.dayRate||(state.settings.dayRate/100);}
- if(name==="qr"){await runChange("settings",{percent:state.settings.rate/100,payment:state.settings.payment,dayRate:state.settings.dayRate/100,qr:d.qr},"QR code save ho gaya.");return;}
+ if(name==="qr"){await runChange("settings",{percent:state.settings.rate/100,payment:state.settings.payment,dayRate:state.settings.dayRate/100,groupLink:state.settings.groupLink||"",qr:d.qr},"QR code save ho gaya.");return;}
  if(name==="driverDocuments"||name==="licenceRenew"){
    // Files are read on the device and sent as data URLs, the same path the
    // operator QR already uses. Each one is size-checked before sending: a
@@ -1758,6 +1825,11 @@ document.addEventListener("click",e=>{
  if(b.dataset.mode){draftMode=b.dataset.mode;document.getElementById("whenBox").hidden=draftMode==="now";main.querySelectorAll("[data-mode]").forEach(x=>x.classList.toggle("on",x.dataset.mode===draftMode));return;}
  const act=b.dataset.action;if(!act)return;
  withButton(b,async()=>{
+  if(act==="pushOn"){
+   try{const r=await enablePush();flash(r.ok?"Notification on ho gayi.":r.why);}catch(e){flash(e.message||"Notification on nahin hui.");}
+   await reload();return;
+  }
+  if(act==="pushOff"){await disablePush();flash("Notification band kar di.");await reload();return;}
   if(act==="practice"){await startPractice();return;}
   if(act==="leavePractice"){practice=false;state=null;screen="home";confirmAction=null;try{history.replaceState(null,"",location.pathname+(embedded&&!offlineFile?"?android=1":""));}catch(e){}await boot();return;}
   if(act==="deleteAccount"){confirmAction="deleteAccount";main.innerHTML+=deleteSheet();main.querySelector("[data-confirm]").scrollIntoView({block:"center",behavior:"smooth"});return;}
@@ -1774,13 +1846,29 @@ document.addEventListener("click",e=>{
   if(act==="toQr"){const el=document.querySelector(".qr-wrap");if(el){el.scrollIntoView({block:"center",behavior:"smooth"});}return;}
   if(act==="payMode"){await runChange("payMode",{mode:b.dataset.mode},"Payment ka tareeqa save ho gaya.");return;}
   if(act==="topupPlan"){planChoice=b.dataset.plan==="day"?"day":"wallet";render();return;}
-  if(act==="qrClear"){if(practice){}await runChange("settings",{percent:state.settings.rate/100,payment:state.settings.payment,dayRate:state.settings.dayRate/100,qr:""},"QR code hata diya.");return;}
+  if(act==="qrClear"){if(practice){}await runChange("settings",{percent:state.settings.rate/100,payment:state.settings.payment,dayRate:state.settings.dayRate/100,groupLink:state.settings.groupLink||"",qr:""},"QR code hata diya.");return;}
   if(act==="refresh"){if(bootFailed){bootFailed=false;await boot();}else{await reload();flash("Taza maloomat aa gayi.");}return;}
   if(act==="swap"){const f=b.closest("form");[f.elements.from.value,f.elements.to.value]=[f.elements.to.value,f.elements.from.value];return;}
   if(act==="openReceipt"){
     const id=detailId;
     await api("receipt/"+encodeURIComponent(id)).then(r=>{state.receipt=r;}).catch(e=>flash(e.message));
     if(state.receipt){screen="receipt";keepPage();render();window.scrollTo(0,0);}
+    return;
+  }
+  if(act==="shareBooking"){
+    const trip=(state.my||[]).find(r=>r.id===b.dataset.id);
+    if(!trip)return;
+    const fare=Math.round(trip.fare/100);
+    const when=trip.when?new Date(Number(trip.when)).toLocaleString("en-GB",{timeZone:"Asia/Karachi"}):"Abhi";
+    const text="Sawari Sindh booking\n"+(trip.from||"")+" se "+(trip.to||"")+"\n"+
+      "Waqt: "+when+"\nKiraya: Rs "+fare+"\nSawari: "+(trip.passengers||1)+"\n"+
+      "Offer dene ke liye: "+location.origin+"/app\nBooking ID: "+trip.id+
+      (state.settings&&state.settings.groupLink?"\nGroup: "+state.settings.groupLink:"");
+    if(navigator.share){
+      try{await navigator.share({title:"Sawari Sindh booking",text});}catch(e){/* user cancelled */}
+    }else if(navigator.clipboard){
+      try{await navigator.clipboard.writeText(text);flash("Booking copy ho gayi. Group mein paste karein.");}catch(e){flash(text.slice(0,120));}
+    }else flash("Share is phone par nahin chalta.");
     return;
   }
   if(act==="shareReceipt"&&state.receipt){
@@ -1839,7 +1927,7 @@ document.addEventListener("change",e=>{
    const reader=new FileReader();
    reader.onload=async()=>{
      try{
-       await runChange("settings",{percent:state.settings.rate/100,payment:state.settings.payment,dayRate:state.settings.dayRate/100,qr:reader.result},"QR code lag gaya.");
+       await runChange("settings",{percent:state.settings.rate/100,payment:state.settings.payment,dayRate:state.settings.dayRate/100,groupLink:state.settings.groupLink||"",qr:reader.result},"QR code lag gaya.");
      }catch(err){flash(err.message||"QR save nahin hua.");}
    };
    reader.onerror=()=>flash("Yeh image parh nahin sakay. Doosri image chunein.");
@@ -1863,6 +1951,10 @@ async function tick(){
  tickBusy=true;try{await reload(false);}catch(e){if(e.status===401){state=null;render();}else if(!main.querySelector(".sync-status")){const p=document.createElement("p");p.className="error sync-status";p.textContent="Connection ruk gaya hai. Aakhri mili hui maloomat dikh rahi hai.";main.prepend(p);}}finally{tickBusy=false;}
 }
 document.addEventListener("input",e=>{e.target.closest("form")?.setAttribute("data-dirty","1");});
-window.setInterval(tick,12000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)tick();});
+// A booking has to show up while the passenger is still looking at their
+// phone. Four seconds is the compromise: fast enough to feel live, slow enough
+// that a parked phone does not burn its battery or the server's bandwidth.
+// tick() already skips hidden tabs and half-filled forms.
+window.setInterval(tick,4000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)tick();});
 boot();
 </script></body></html>

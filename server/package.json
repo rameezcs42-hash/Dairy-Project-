@@ -5,12 +5,17 @@
   "description": "Sawari Sindh backend: phone+PIN accounts and the booking engine",
   "type": "module",
   "main": "index.mjs",
-  "engines": { "node": ">=22.5.0" },
+  "engines": {
+    "node": ">=22.5.0"
+  },
   "scripts": {
     "start": "node index.mjs",
     "sync": "node sync-engine.mjs"
   },
   "optionalDependencies": {
     "pg": "^8.13.1"
+  },
+  "dependencies": {
+    "web-push": "^4.0.0"
   }
 }
