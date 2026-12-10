@@ -133,5 +133,31 @@ console.log("\n=== Passenger and driver both appear, with numbers ===");
   ok(typeof b.duration === "number", "duration is carried");
 }
 
+console.log("\n=== Tapping a booking opens it in full ===");
+{
+  click(d.querySelector('[data-bookfilter="all"]')); await wait(300);
+  // The search test above left bookQuery full of nonsense; clear it first.
+  w.eval("bookQuery=''");
+  const box = d.querySelector('input[name="bookSearch"]');
+  if (box) { box.value = ""; box.dispatchEvent(new w.Event("input", { bubbles: true })); }
+  await wait(500);
+  const card = d.querySelector("[data-bookopen]");
+  ok(!!card, "the booking card is tappable");
+  ok(card.getAttribute("role") === "button", "and announces itself as a button");
+  click(card); await wait(900);
+  const t = txt();
+  ok(/Musafir/.test(t), "the detail screen shows the passenger block");
+  ok(/Driver offers/.test(t), "and the offers block");
+  ok(/Paisa/.test(t), "and the money block");
+  ok(/Book hui/.test(t), "and the stage timeline");
+  ok(w.eval("bookId") === card.dataset.bookopen, "the open id is in state");
+  ok(Array.isArray(w.eval("bookOffers")), "offers were loaded");
+  const back = [...d.querySelectorAll('button[data-action="bookBack"]')][0];
+  ok(!!back, "there is a way back");
+  if (back) { click(back); await wait(600); }
+  ok(w.eval("bookId") === "", "going back clears the open booking");
+  ok(!!d.querySelector('[data-bookfilter="all"]'), "and lands on the list again");
+}
+
 console.log("\nRESULT: " + pass + " passed, " + fail + " failed");
 process.exit(fail ? 1 : 0);

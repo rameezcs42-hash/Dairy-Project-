@@ -675,7 +675,10 @@ async function dashboard(repo,actor,now=Date.now(),route={}){
 }
 async function offersFor(repo,actor,id){
   const trip=value(await repo.get("trip",id));
-  requireThat(trip.passenger===actor.id,"Yeh aapki booking nahin hai.",403);
+  // The passenger owns the choice, but the operator has to be able to answer
+  // "who bid on this and why did it go to that driver" - that is the whole
+  // point of an operator account.
+  requireThat(trip.passenger===actor.id||actor.admin,"Yeh aapki booking nahin hai.",403);
   const offers=await repo.list("offer",{p:id},100);
   // The rating on an offer is a snapshot from when it was sent. A driver rated
   // after that would still look unrated, so read the live profile instead: the
