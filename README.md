@@ -140,6 +140,25 @@ In ke baghair app chalti rehti hai, bas push bhejne ki koshish hi nahin hoti —
 `tests/push.mjs` isi no-op raste ko test karta hai taake keys bhoolne se koi
 booking fail na ho.
 
+### Operator ka Bookings tab
+
+Panel mein har booking dikhti hai — khuli, confirm, chal rahi, mukammal,
+cancel. Chips se filter, ek search box (naam / number / booking ID).
+
+**Booking par tap karein** to poori tafseel khulti hai:
+
+| Block | Kya |
+| --- | --- |
+| Stages | Book hui → Offer aaye → Driver chuna → Safar shuru → Mukammal |
+| Musafir | Naam, tap-to-call number, pickup, drop, gaari kitni dair, sawari |
+| Driver | Naam, number, PIN |
+| Paisa | Kiraya, platform fee, driver ka net |
+| Driver offers | Sab offers price ke hisaab se, chuna hua wala ✓ ke sath |
+
+Yeh screen **sirf dekhne ke liye** hai. Engine mein operator ki taraf se booking
+cancel karne ka rasta maujood nahin — aur page mein aisa button daalna ka matlab
+hota ke operator ka ikhtiyar qanoon ke bajaye UI mein rehta hai.
+
 ### 2. "Driver ko WhatsApp par bhejein"
 
 Open booking ki tafseel par ek button hai. Ek tap par booking ka text WhatsApp
