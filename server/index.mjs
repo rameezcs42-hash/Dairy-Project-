@@ -228,6 +228,30 @@ async function deleteAccount(req, res) {
 // Every verified driver on this corridor gets a push. The booking result only
 // carries ids and cities, so the trip is re-read to get the fare and passenger
 // count the notification line shows.
+// Send one payload to a set of user ids. Everything about push lives here so
+// the five call sites below cannot drift apart: the dead-subscription cleanup
+// in particular was easy to forget in a second copy.
+async function pushToUsers(ids, payload) {
+  if (!push.enabled || !ids.length) return;
+  const subs = [];
+  for (const id of ids) {
+    const list = await store.list("pushsub", { p: id, s: "on" }, 10);
+    for (const row of list) if (row.body && row.body.endpoint) subs.push({ row, sub: row.body });
+  }
+  if (!subs.length) return;
+  const result = await push.send(subs.map(s => s.sub), payload);
+  // Drop subscriptions the push service reported as dead, so a driver who
+  // reinstalled the app does not keep a silent failed send in every fan-out.
+  if (result.gone.length) {
+    // 404/410 means that browser threw the subscription away (app reinstalled,
+    // permission revoked). Flip it off so the next booking does not try again.
+    for (const entry of subs) {
+      if (!result.gone.includes(entry.sub.endpoint)) continue;
+      await store.commit([{ kind: "pushsub", id: entry.row.id, row: entry.row }], [push.offRow(entry.row.p, entry.sub.endpoint)]);
+    }
+  }
+}
+
 async function notifyDrivers(booking) {
   if (!push.enabled) return;
   const trip = (await store.get("trip", booking.id))?.body;
@@ -235,7 +259,7 @@ async function notifyDrivers(booking) {
   const profiles = await store.list("profile", { s: "verified" }, 500);
   const rows = [];
   for (const r of profiles) {
-    if (r.id === trip.p) continue;
+    if (r.id === trip.passenger) continue;
     // Same corridor filter as the dashboard: a Lahore driver should not be
     // pinged about a Karachi booking, and every push counts against the daily
     // budget the browser gives the app.
@@ -246,22 +270,59 @@ async function notifyDrivers(booking) {
     }
     rows.push(r.id);
   }
-  if (!rows.length) return;
-  const subs = [];
-  for (const id of rows) {
-    const list = await store.list("pushsub", { p: id, s: "on" }, 10);
-    for (const row of list) if (row.body && row.body.endpoint) subs.push({ row, sub: row.body });
-  }
-  const result = await push.send(subs.map(s => s.sub), push.bookingPayload(trip));
-  // Drop subscriptions the push service reported as dead, so a driver who
-  // reinstalled the app does not keep a silent failed send in every fan-out.
-  if (result.gone.length) {
-    // 404/410 means that browser threw the subscription away (app reinstalled,
-    // permission revoked). Flip it off so the next booking does not try again.
-    for (const entry of subs) {
-      if (!result.gone.includes(entry.sub.endpoint)) continue;
-      await store.commit([{ kind: "pushsub", id: entry.row.id, row: entry.row }], [push.offRow(entry.row.p, entry.sub.endpoint)]);
+  await pushToUsers(rows, push.bookingPayload(trip));
+}
+
+// The other side of the ride. Each of these reads the trip *after* the change
+// committed, so the numbers in the text are the ones the engine just wrote -
+// not the ones the client hoped for.
+async function notifyParties(type, result, actor, input) {
+  if (!push.enabled) return;
+  // The engine returns {} for all of these on purpose - it hands back the
+  // minimum a screen needs, and the screen already knows which trip it asked
+  // about. So the trip id comes from the request, not the response.
+  const id = String((input && (input.trip || input.id)) || (result && result.trip) || "");
+  if (!id) return;
+  const trip = (await store.get("trip", id))?.body;
+  if (!trip) return;
+  const passengerId = trip.passenger;
+  const driverId = trip.driver;
+
+  if (type === "offer") {
+    // A new bid. The passenger is the one waiting to hear it, and the offer
+    // carries the driver's name so the locked screen means something.
+    //
+    // The fare is the *bid*, not the trip's asking price, and the engine
+    // returns {} rather than echoing it back. money() parses rupees into
+    // paisa, which is the unit every payload here expects.
+    const driver = (await store.get("profile", actor.id))?.body;
+    let fare = trip.fare;
+    try { fare = engine.money(input && input.fare); } catch { /* keep the asked fare */ }
+    if (passengerId && passengerId !== actor.id) {
+      await pushToUsers([passengerId], push.offerPayload({ ...trip, fare }, driver));
     }
+    return;
+  }
+  if (type === "select") {
+    // The driver won the job. Pickup matters more than the fare here: it is
+    // what they need in order to leave.
+    if (driverId) await pushToUsers([driverId], push.acceptedPayload(trip));
+    return;
+  }
+  if (type === "start") {
+    if (passengerId) await pushToUsers([passengerId], push.startedPayload(trip, false));
+    return;
+  }
+  if (type === "finish") {
+    if (passengerId) await pushToUsers([passengerId], push.finishedPayload(trip, false));
+    if (driverId && driverId !== passengerId) await pushToUsers([driverId], push.finishedPayload(trip, true));
+    return;
+  }
+  if (type === "cancel") {
+    // Tell the one who did not do it. Cancelling your own booking should not
+    // buzz your own phone.
+    const other = actor.id === passengerId ? driverId : passengerId;
+    if (other) await pushToUsers([other], push.cancelledPayload(trip, actor.id === passengerId));
   }
 }
 
@@ -335,10 +396,14 @@ async function routes(req, res, url) {
     await preAuthorise(actor, type, body.input ?? {});
     // Anything privileged (settings, approvals) is still admin-gated in the engine.
     const result = await engine.change(store, actor, type, body.input ?? {}, key);
-    // A new booking is the one event worth waking every driver up for. This runs
-    // after the response path is decided and swallows its own errors: a failed
-    // notification must never turn a confirmed booking into an error.
+    // Notifications run after the response path is decided and swallow their
+    // own errors: a failed notification must never turn a confirmed booking
+    // into an error. A new booking fans out to every driver on the corridor;
+    // the other four events go to the one party who is waiting to hear them.
     if (type === "book" && result && result.id) notifyDrivers(result).catch(() => {});
+    if (["offer", "select", "start", "finish", "cancel"].includes(type)) {
+      notifyParties(type, result, actor, body.input ?? {}).catch(() => {});
+    }
     return json(res, 200, result);
   }
 
@@ -468,9 +533,19 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+// A test harness can swap the push transport for one that records instead of
+// delivering. Guarded by the variable name so nothing in production can ever
+// reach it: the module is only imported when PUSH_TEST_TRANSPORT is set, and
+// production has no reason to set it.
+if (process.env.PUSH_TEST_TRANSPORT) {
+  const mod = await import(process.env.PUSH_TEST_TRANSPORT);
+  push.useTransport(mod.default);
+}
+
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`Sawari Sindh API on http://0.0.0.0:${PORT}`);
   console.log(`database: ${DB_FILE}`);
+  if (process.env.PUSH_TEST_TRANSPORT) console.log("push transport: test recorder");
 });
 
 for (const signal of ["SIGINT", "SIGTERM"]) {

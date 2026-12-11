@@ -982,8 +982,14 @@ async function dashboard(repo,actor,now=Date.now(),route={}){
     driver?repo.list("topup",{p:aid},60):[],
     actor.admin?repo.list("topup",{s:"pending"},100):[],actor.admin?repo.list("profile",{s:"docs_pending"},100):[],
     actor.admin?repo.get("config","income"):null,driver?repo.list("offer",{q:aid},160):[]]);
+  // How many drivers have bid on each of my open trips. The detail screen
+  // loads the offers themselves; the count is what lets the passenger's phone
+  // notice a new bid without keeping that screen open. One grouped read.
+  const myOffers=await repo.list("offer",{},500);
+  const bidCount=new Map();
+  for(const o of myOffers) if(my.some(r=>r.id===o.p)) bidCount.set(o.p,(bidCount.get(o.p)||0)+1);
   // Each role sees exact locations and contact details only for its own matched trips.
-  state.my=my.map(r=>cleanTrip(r.body,aid));
+  state.my=my.map(r=>({...cleanTrip(r.body,aid),offers:bidCount.get(r.id)||0}));
   state.assigned=assigned.map(r=>cleanTrip(r.body,aid));
   const ownQuotes=new Map(driverOffers.map(o=>[o.p,o.body.fare]));
   state.open=open.filter(r=>r.p!==aid&&openNow(r.body,now)).map(r=>({...cleanTrip(r.body,aid),myQuote:ownQuotes.get(r.id)||null}));
@@ -1186,7 +1192,7 @@ const embedded=offlineFile||query.has("android")||/RaahiAndroid\/1/.test(navigat
 const modeKey="raahi.practice.persona", tokenKey="raahi.session";
 // Sessions issued by the retired pair-code flow are meaningless here.
 try{localStorage.removeItem("raahi.pair.session");}catch(e){}
-let practice=query.has("practice")||query.has("try")||query.has("demo"), actorRole=localStorage.getItem(modeKey)||"passenger",db=null, state=null, screen="home", busy=false, tickBusy=false, lastData="",offerList=[],detailId="",draftMode="now",fixRoute=["",""],confirmAction=null,timer,errText="",tripFilter={status:"all",route:"",when:"all"},draft={},manageTab="bookings",docView=null,bookFilter="all",bookQuery="",bookId="",bookOffers=null,bootFailed=false,epoch=0,planChoice="wallet";
+let practice=query.has("practice")||query.has("try")||query.has("demo"), actorRole=localStorage.getItem(modeKey)||"passenger",db=null, state=null, screen="home", busy=false, tickBusy=false, lastData="",offerList=[],detailId="",draftMode="now",fixRoute=["",""],confirmAction=null,timer,errText="",tripFilter={status:"all",route:"",when:"all"},draft={},manageTab="bookings",docView=null,bookFilter="all",bookQuery="",bookId="",bookOffers=null,bootFailed=false,epoch=0,planChoice="wallet",lastState=null,pendingNotice=null;
 if(!Object.prototype.hasOwnProperty.call(PRACTICE_USERS,actorRole))actorRole="passenger";
 const iconPaths={
  home:'<path d="M3.2 10.6 12 3.4l8.8 7.2"/><path d="M5.4 9.5V19a1.6 1.6 0 0 0 1.6 1.6h3.1v-5.2h3.8v5.2H17a1.6 1.6 0 0 0 1.6-1.6V9.5"/>',
@@ -1296,6 +1302,55 @@ async function disablePush(){
 }
 function pushOn(){return localStorage.getItem(PUSH_KEY)==="1";}
 
+// What changed between two reads of the same dashboard.
+//
+// The server sends a push for each of these, but a phone whose notification
+// permission was never granted gets nothing at all - and "nothing at all" is
+// the difference between a working marketplace and a screen nobody refreshes.
+// So the same events are derived here from the diff and shown in a strip
+// inside the app.
+//
+// Only the four things a person actually waits for. A driver gaining a new
+// booking in their list is the one case that already has a push and a badge;
+// shouting about it again in-app would train people to ignore the strip.
+function noticed(before,after){
+  if(!before||!after||!after.me)return;
+  const old=new Map((before.my||[]).map(t=>[t.id,t]));
+  const now=new Map((after.my||[]).map(t=>[t.id,t]));
+  const lines=[];
+  for(const [id,t] of now){
+    const was=old.get(id);
+    if(!was)continue;                                  // a brand new booking is not news to its owner
+    if(was.status==="open"&&t.status==="booked"&&t.counterparty)
+      lines.push({trip:id,kind:"accepted",
+        text:(t.counterparty.name||"Driver")+" ne ride qabool ki · "+(t.pickup||"pickup")});
+    if(was.status==="booked"&&t.status==="underway")
+      lines.push({trip:id,kind:"started",text:"Ride shuru ho gayi · "+(t.from||"")+" → "+(t.to||"")});
+    if(was.status==="underway"&&t.status==="completed")
+      lines.push({trip:id,kind:"finished",text:"Ride mukammal · "+rs(t.fare||0)+" cash"});
+    if(["open","booked","underway"].includes(was.status)&&t.status==="cancelled")
+      lines.push({trip:id,kind:"cancelled",text:"Booking cancel ho gayi · "+(t.from||"")+" → "+(t.to||"")});
+  }
+  // A new bid on a ride this person owns. The offer list is only loaded on the
+  // detail screen, so the count on the trip is the cheaper signal: it moves
+  // exactly when a driver sends one.
+  for(const [id,t] of now){
+    const was=old.get(id);
+    if(!was||was.status!=="open")continue;
+    const wasN=Number(was.offers||0),nowN=Number(t.offers||0);
+    if(nowN>wasN)lines.push({trip:id,kind:"offer",
+      text:(nowN-wasN===1?"Naya offer":(nowN-wasN)+" naye offer")+" · "+esc(t.from||"")+" → "+esc(t.to||"")});
+  }
+  // An offer of mine was chosen: I am now the driver on a trip I did not have.
+  const oldAssigned=new Set((before.assigned||[]).map(t=>t.id));
+  for(const t of (after.assigned||[])){
+    if(!oldAssigned.has(t.id)&&["booked","underway"].includes(t.status))
+      lines.push({trip:t.id,kind:"accepted",
+        text:"Aapki offer qabool ho gayi · "+(t.from||"")+" → "+(t.to||"")});
+  }
+  if(lines.length)pendingNotice=lines.slice(0,3);
+}
+
 async function reload(redraw=true){
   const version=++epoch;
   const route={from:fixRoute[0],to:fixRoute[1]};
@@ -1305,8 +1360,17 @@ async function reload(redraw=true){
     offers=practice?await offersFor(db,enrollRole(),detailId):await api("offers?trip="+encodeURIComponent(detailId));
   }
   if(version!==epoch)return;
+  const previous=lastState;
   state=data;offerList=offers;bootFailed=false;errText="";
   const snapshot=JSON.stringify({...data,now:0})+JSON.stringify(offers);
+  if(snapshot!==lastData){
+    // The in-app half of notifications. A phone with permission denied still
+    // has to hear that a driver bid, so the diff between the last two reads is
+    // turned into the same three sentences the push would have carried. Only
+    // on a real change, and never on the first load of a screen.
+    if(previous&&!redraw)noticed(previous,data);
+    lastState=data;
+  }
   if(redraw||snapshot!==lastData){lastData=snapshot;render();}
 }
 async function runChange(type,input,success,after){
@@ -2030,7 +2094,21 @@ function render(){
  nav.innerHTML=tabs.map(([id,t])=>'<button data-go="'+id+'" class="'+(id===screen?"active":"")+'" aria-label="'+t+'">'+ico(id)+'<span>'+t+'</span></button>').join("");
  const body=({home,trips,driver,earnings:earningsScreen,wallet,account,manage,detail,receipt:receiptScreen}[screen]||home)();
  const viewer=docView?docViewer(docView):"";
- main.innerHTML=banner+body+viewer;
+ // The strip sits above the screen and disappears on the next tap, so it never
+ // pushes the layout around more than once.
+ const strip=pendingNotice?noticeStrip(pendingNotice):"";
+ main.innerHTML=banner+strip+body+viewer;
+ // Mark the strip's moment as read on the next render, whatever caused it.
+ if(pendingNotice)pendingNotice=null;
+}
+// Up to three lines, each one a tap away from the booking it is about. The
+// close button clears without navigating, for someone who is mid-form.
+function noticeStrip(lines){
+  return '<div class="card notify" role="status" aria-live="polite">'+
+    '<div class="spread"><b>Naya</b>'+action("dismissNotice","Hataayein","quiet")+'</div>'+
+    lines.map(l=>'<button type="button" class="notify-line" data-action="openNotice" data-id="'+esc(l.trip)+'">'+
+      ico(l.kind==="offer"?"trips":l.kind==="accepted"?"check":l.kind==="cancelled"?"back":"clock")+
+      '<span>'+esc(l.text)+'</span></button>').join("")+'</div>';
 }
 function keepPage(){try{history.pushState({raahi:screen,trip:detailId},"",location.href);}catch(e){/* file:// has origin null - history API is unavailable */}}
 window.addEventListener("popstate",ev=>{if(!state?.me)return;screen=ev.state?.raahi||"home";detailId=ev.state?.trip||"";confirmAction=null;reload().catch(e=>flash(e.message));});
@@ -2141,6 +2219,11 @@ document.addEventListener("click",e=>{
     return;
   }
   if(act==="closeDoc"){docView=null;render();return;}
+  if(act==="dismissNotice"){pendingNotice=null;render();return;}
+  if(act==="openNotice"){
+    // Straight to the booking the strip was about, whichever tab owns it.
+    detailId=b.dataset.id||"";screen="detail";keepPage();await reload();window.scrollTo(0,0);return;
+  }
   if(act==="pushOff"){await disablePush();flash("Notification band kar di.");await reload();return;}
   if(act==="practice"){await startPractice();return;}
   if(act==="leavePractice"){practice=false;state=null;screen="home";confirmAction=null;try{history.replaceState(null,"",location.pathname+(embedded&&!offlineFile?"?android=1":""));}catch(e){}await boot();return;}

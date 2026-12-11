@@ -76,11 +76,84 @@ export function bookingPayload(trip) {
     body: `Nai booking · Rs ${fare} · ${trip.passengers || 1} sawari`,
     trip: trip.id,
     url: "/app",
+    // `kind` lets the page tell a booking ping apart from everything else when
+    // it is already open, so it can show the right line in the in-app banner.
+    kind: "book",
+  };
+}
+
+// The other four events. Each one names the other party, because a locked
+// screen has no context: "Rs 1,450 ka offer" means nothing without the driver's
+// name, and "offers accept ho gayi" means nothing without the pickup.
+//
+// fare arrives in paisa everywhere in this codebase; dividing here once keeps
+// the rounding in one place instead of three.
+const rupees = (paisa) => Math.round(Number(paisa || 0) / 100);
+
+export function offerPayload(trip, driver) {
+  return {
+    title: `${driver && driver.name ? driver.name : "Driver"} ne offer bheja`,
+    body: `${trip.from || ""} → ${trip.to || ""} · Rs ${rupees(trip.fare)}`,
+    trip: trip.id,
+    url: "/app",
+    kind: "offer",
+  };
+}
+
+export function acceptedPayload(trip) {
+  return {
+    title: "Aapki offer qabool ho gayi",
+    body: `${trip.from || ""} → ${trip.to || ""} · Rs ${rupees(trip.fare)} · ${trip.pickup || "pickup"}`,
+    trip: trip.id,
+    url: "/app",
+    kind: "accepted",
+  };
+}
+
+export function startedPayload(trip, forDriver) {
+  return {
+    title: forDriver ? "Ride shuru ho gayi" : "Aapki ride shuru ho gayi",
+    body: `${trip.from || ""} → ${trip.to || ""} · ${trip.pickup || "pickup"}`,
+    trip: trip.id,
+    url: "/app",
+    kind: "started",
+  };
+}
+
+export function finishedPayload(trip, forDriver) {
+  return {
+    title: "Ride mukammal",
+    body: forDriver
+      ? `${trip.from || ""} → ${trip.to || ""} · Rs ${rupees(trip.fare)} cash`
+      : `${trip.from || ""} → ${trip.to || ""} · Rs ${rupees(trip.fare)}`,
+    trip: trip.id,
+    url: "/app",
+    kind: "finished",
+  };
+}
+
+export function cancelledPayload(trip, byPassenger) {
+  return {
+    title: "Booking cancel ho gayi",
+    body: byPassenger
+      ? `${trip.from || ""} → ${trip.to || ""} · musafir ne cancel ki`
+      : `${trip.from || ""} → ${trip.to || ""} · driver ne cancel ki`,
+    trip: trip.id,
+    url: "/app",
+    kind: "cancelled",
   };
 }
 
 // Returns { sent, failed, gone } where `gone` lists subscriptions the push
 // service said no longer exist (410/404) so the caller can delete them.
+// Tests replace the transport, because a real push has to be signed and
+// delivered to an HTTPS endpoint that does not exist on a build machine. The
+// queueing, the payload and the dead-subscription bookkeeping all still run.
+let transport = (sub, body) => webpush.sendNotification(
+  { endpoint: sub.endpoint, keys: sub.keys }, body, { TTL: 900, urgency: "high" }
+);
+export function useTransport(fn) { transport = fn; }
+
 export async function send(subscriptions, payload) {
   if (!enabled || !subscriptions.length) return { sent: 0, failed: 0, gone: [], skipped: true };
   const body = JSON.stringify(payload);
@@ -89,9 +162,7 @@ export async function send(subscriptions, payload) {
   let failed = 0;
   await Promise.all(subscriptions.map(async (sub) => {
     try {
-      await webpush.sendNotification(
-        { endpoint: sub.endpoint, keys: sub.keys }, body, { TTL: 900, urgency: "high" }
-      );
+      await transport(sub, body);
       sent += 1;
     } catch (error) {
       // 404/410 means the browser threw the subscription away. Anything else

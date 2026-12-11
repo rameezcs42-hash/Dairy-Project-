@@ -648,8 +648,14 @@ async function dashboard(repo,actor,now=Date.now(),route={}){
     driver?repo.list("topup",{p:aid},60):[],
     actor.admin?repo.list("topup",{s:"pending"},100):[],actor.admin?repo.list("profile",{s:"docs_pending"},100):[],
     actor.admin?repo.get("config","income"):null,driver?repo.list("offer",{q:aid},160):[]]);
+  // How many drivers have bid on each of my open trips. The detail screen
+  // loads the offers themselves; the count is what lets the passenger's phone
+  // notice a new bid without keeping that screen open. One grouped read.
+  const myOffers=await repo.list("offer",{},500);
+  const bidCount=new Map();
+  for(const o of myOffers) if(my.some(r=>r.id===o.p)) bidCount.set(o.p,(bidCount.get(o.p)||0)+1);
   // Each role sees exact locations and contact details only for its own matched trips.
-  state.my=my.map(r=>cleanTrip(r.body,aid));
+  state.my=my.map(r=>({...cleanTrip(r.body,aid),offers:bidCount.get(r.id)||0}));
   state.assigned=assigned.map(r=>cleanTrip(r.body,aid));
   const ownQuotes=new Map(driverOffers.map(o=>[o.p,o.body.fare]));
   state.open=open.filter(r=>r.p!==aid&&openNow(r.body,now)).map(r=>({...cleanTrip(r.body,aid),myQuote:ownQuotes.get(r.id)||null}));
