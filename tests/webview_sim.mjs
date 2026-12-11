@@ -38,7 +38,7 @@ console.log("STUCK ON LOADING SCREEN:", stuck);
 
 if (!stuck) {
   // try entering practice mode (as the app's own button does)
-  const btn = [...w.document.querySelectorAll("button")].find(b => /practice/i.test(b.textContent));
+  const btn = [...w.document.querySelectorAll('button[data-action="practice"]')].pop();
   console.log("practice button found:", !!btn);
   if (btn) {
     btn.click();

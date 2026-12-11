@@ -24,15 +24,19 @@ const opt=await reg("03000000001","Operator","passenger");
 const pt=await reg("03009000001","Passenger","passenger");
 const dt=await reg("03009000002","Driver One","driver");
 console.log("=== live server: driver onboarding ===");
-const reg1=await ch([{type:"driverApply",car:"Corolla",plate:"AAA-111"}],dt);
-ok(reg1.s===200,"driver applied with car details ("+reg1.s+(reg1.s!==200?" "+JSON.stringify(reg1.d):"")+")");
+const IMG="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+const reg1=await ch([{type:"driverApply",car:"Corolla",plate:"AAA-111",cnic:"4210123456789",
+  licenceNo:"LHR-99-1234",licenceExpiry:"31-12-2030"}],dt);
+ok(reg1.s===200,"driver registered car details ("+reg1.s+(reg1.s!==200?" "+JSON.stringify(reg1.d):"")+")");
+const docs1=await ch([{type:"driverDocuments",cnicFront:IMG,cnicBack:IMG,licenceFront:IMG,vehicleDoc:IMG}],dt);
+ok(docs1.s===200&&docs1.d?.complete===true,"driver uploaded CNIC, licence and vehicle documents ("+docs1.s+")");
 const pend=(await call("/api/state",null,opt)).d?.applications||[];
 ok(pend.length>=1,"operator sees the application");
 ok((await ch([{type:"driverReview",id:pend[0].id,yes:true}],opt)).s===200,"operator approved");
 const ds=(await call("/api/state",null,dt)).d;
 const did="u"+("03009000002".replace(/^0/,""));
 console.log("   driver id:",did);
-ok(true,"driver is approved");
+ok(ds.me.driverState==="verified","driver is verified");
 // top up the driver wallet
 const tpr=await ch([{type:"topup",amount:500000,reference:"REF-1001"}],dt);
 console.log("   topup ->",tpr.s,JSON.stringify(tpr.d).slice(0,160));

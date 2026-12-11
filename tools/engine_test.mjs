@@ -70,9 +70,9 @@ async function main() {
   console.log("\n=== 1. Seeded practice data ===");
   let st = await E.dashboard(repo, passenger, NOW);
   ok(st.me?.name === "Sana Musafir", "passenger profile seeded");
-  ok(st.me.driverState === "none", "passenger is not a driver");
+  ok(!st.me.driverState || st.me.driverState === "unregistered", "passenger is not a driver");
   st = await E.dashboard(repo, driver, NOW);
-  ok(st.me.driverState === "approved", "demo driver approved");
+  ok(st.me.driverState === "verified", "demo driver verified");
   ok(st.wallet.balance === 100000, "driver wallet = Rs 1000");
   ok(st.settings.rate === 800, "default platform fee = 8%");
 
@@ -170,14 +170,19 @@ async function main() {
   const stranger = { id: "newbie", admin: false };
   await E.change(repo, stranger, "profile", { name: "Naya Driver", phone: "03009999999" }, rid(), NOW);
   await expectErr(() => E.change(repo, driver, "offer", { trip: T2b.id, fare: "100", duration: 60 }, rid(), NOW), /available nahin/, "cannot quote a cancelled trip");
-  await expectErr(() => E.change(repo, stranger, "offer", { trip: T, fare: "500", duration: 60 }, rid(), NOW), /Driver approval/, "unapproved driver cannot quote");
-  await E.change(repo, stranger, "driverApply", { car: "Suzuki Alto 2020", plate: "abc-123" }, rid(), NOW);
+  await expectErr(() => E.change(repo, stranger, "offer", { trip: T, fare: "500", duration: 60 }, rid(), NOW), /verification/, "unapproved driver cannot quote");
+  await E.change(repo, stranger, "driverApply", { car: "Suzuki Alto 2020", plate: "abc-123",
+    cnic: "42101-9999999-1", licenceNo: "LHR-99-9999", licenceExpiry: "31-12-2030" }, rid(), NOW);
+  // Registering is not applying: the documents are still missing.
+  const IMG1 = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+  await E.change(repo, stranger, "driverDocuments",
+    { cnicFront: IMG1, cnicBack: IMG1, licenceFront: IMG1, vehicleDoc: IMG1 }, rid(), NOW);
   st = await E.dashboard(repo, operator, NOW);
-  ok(st.applications.length === 1, "operator sees 1 pending application");
-  await expectErr(() => E.change(repo, stranger, "offer", { trip: T, fare: "500", duration: 60 }, rid(), NOW), /Driver approval/, "still blocked while pending");
+  ok(st.applications.length === 1, "operator sees 1 application awaiting review");
+  await expectErr(() => E.change(repo, stranger, "offer", { trip: T, fare: "500", duration: 60 }, rid(), NOW), /verification/, "still blocked while pending");
   await E.change(repo, operator, "driverReview", { id: stranger.id, yes: true }, rid(), NOW);
   st = await E.dashboard(repo, stranger, NOW);
-  ok(st.me.driverState === "approved" && st.me.plate === "ABC-123", "operator approved, plate upper-cased");
+  ok(st.me.driverState === "verified" && st.me.plate === "ABC-123", "operator approved, plate upper-cased");
 
   console.log("\n=== 11. Wallet top-up flow ===");
   await expectErr(() => E.change(repo, stranger, "offer", { trip: T2b.id, fare: "500", duration: 60 }, rid(), NOW), /available nahin|balance kam/, "zero-wallet driver blocked from quoting");

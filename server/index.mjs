@@ -14,6 +14,7 @@
 //   GET  /api/offers?trip=ID                                -> driver offers
 import http from "node:http";
 import { readFile, stat } from "node:fs/promises";
+import * as push from "./lib/push.mjs";
 import { join, extname, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
@@ -224,6 +225,107 @@ async function deleteAccount(req, res) {
   json(res, 200, { ok: true });
 }
 
+// Every verified driver on this corridor gets a push. The booking result only
+// carries ids and cities, so the trip is re-read to get the fare and passenger
+// count the notification line shows.
+// Send one payload to a set of user ids. Everything about push lives here so
+// the five call sites below cannot drift apart: the dead-subscription cleanup
+// in particular was easy to forget in a second copy.
+async function pushToUsers(ids, payload) {
+  if (!push.enabled || !ids.length) return;
+  const subs = [];
+  for (const id of ids) {
+    const list = await store.list("pushsub", { p: id, s: "on" }, 10);
+    for (const row of list) if (row.body && row.body.endpoint) subs.push({ row, sub: row.body });
+  }
+  if (!subs.length) return;
+  const result = await push.send(subs.map(s => s.sub), payload);
+  // Drop subscriptions the push service reported as dead, so a driver who
+  // reinstalled the app does not keep a silent failed send in every fan-out.
+  if (result.gone.length) {
+    // 404/410 means that browser threw the subscription away (app reinstalled,
+    // permission revoked). Flip it off so the next booking does not try again.
+    for (const entry of subs) {
+      if (!result.gone.includes(entry.sub.endpoint)) continue;
+      await store.commit([{ kind: "pushsub", id: entry.row.id, row: entry.row }], [push.offRow(entry.row.p, entry.sub.endpoint)]);
+    }
+  }
+}
+
+async function notifyDrivers(booking) {
+  if (!push.enabled) return;
+  const trip = (await store.get("trip", booking.id))?.body;
+  if (!trip) return;
+  const profiles = await store.list("profile", { s: "verified" }, 500);
+  const rows = [];
+  for (const r of profiles) {
+    if (r.id === trip.passenger) continue;
+    // Same corridor filter as the dashboard: a Lahore driver should not be
+    // pinged about a Karachi booking, and every push counts against the daily
+    // budget the browser gives the app.
+    const cities = [engine.cityName(trip.from), engine.cityName(trip.to)];
+    const mine = [engine.cityName(r.body.cityFrom || ""), engine.cityName(r.body.cityTo || "")];
+    if (mine[0] || mine[1]) {
+      if (!cities.includes(mine[0]) && !cities.includes(mine[1])) continue;
+    }
+    rows.push(r.id);
+  }
+  await pushToUsers(rows, push.bookingPayload(trip));
+}
+
+// The other side of the ride. Each of these reads the trip *after* the change
+// committed, so the numbers in the text are the ones the engine just wrote -
+// not the ones the client hoped for.
+async function notifyParties(type, result, actor, input) {
+  if (!push.enabled) return;
+  // The engine returns {} for all of these on purpose - it hands back the
+  // minimum a screen needs, and the screen already knows which trip it asked
+  // about. So the trip id comes from the request, not the response.
+  const id = String((input && (input.trip || input.id)) || (result && result.trip) || "");
+  if (!id) return;
+  const trip = (await store.get("trip", id))?.body;
+  if (!trip) return;
+  const passengerId = trip.passenger;
+  const driverId = trip.driver;
+
+  if (type === "offer") {
+    // A new bid. The passenger is the one waiting to hear it, and the offer
+    // carries the driver's name so the locked screen means something.
+    //
+    // The fare is the *bid*, not the trip's asking price, and the engine
+    // returns {} rather than echoing it back. money() parses rupees into
+    // paisa, which is the unit every payload here expects.
+    const driver = (await store.get("profile", actor.id))?.body;
+    let fare = trip.fare;
+    try { fare = engine.money(input && input.fare); } catch { /* keep the asked fare */ }
+    if (passengerId && passengerId !== actor.id) {
+      await pushToUsers([passengerId], push.offerPayload({ ...trip, fare }, driver));
+    }
+    return;
+  }
+  if (type === "select") {
+    // The driver won the job. Pickup matters more than the fare here: it is
+    // what they need in order to leave.
+    if (driverId) await pushToUsers([driverId], push.acceptedPayload(trip));
+    return;
+  }
+  if (type === "start") {
+    if (passengerId) await pushToUsers([passengerId], push.startedPayload(trip, false));
+    return;
+  }
+  if (type === "finish") {
+    if (passengerId) await pushToUsers([passengerId], push.finishedPayload(trip, false));
+    if (driverId && driverId !== passengerId) await pushToUsers([driverId], push.finishedPayload(trip, true));
+    return;
+  }
+  if (type === "cancel") {
+    // Tell the one who did not do it. Cancelling your own booking should not
+    // buzz your own phone.
+    const other = actor.id === passengerId ? driverId : passengerId;
+    if (other) await pushToUsers([other], push.cancelledPayload(trip, actor.id === passengerId));
+  }
+}
+
 // Role checks that must happen before any lookup. The engine repeats them with
 // the same rules - this is defence in depth, not a replacement.
 async function preAuthorise(actor, type, input) {
@@ -233,19 +335,27 @@ async function preAuthorise(actor, type, input) {
   if (adminOnly.includes(type) && !actor.admin) {
     throw new AuthError("Sirf operator yeh kaam kar sakta hai.", 403);
   }
-  const state = profile.driverState;
-  // Applying is open to anyone who is not already approved or waiting.
-  if (type === "driverApply" && !["none", "rejected"].includes(state)) {
+  // Resolve through the engine's own helper so this file cannot drift from the
+  // engine again: the old copy of this check still compared against "approved"
+  // after the engine had moved to "verified", which locked verified drivers out
+  // of every driver action at the HTTP layer while the engine kept letting them
+  // through in practice mode.
+  const state = engine.driverStateOf(profile);
+  // Registering a vehicle is open to anyone not already verified or waiting.
+  if (type === "driverApply" && !["unregistered", "docs_rejected"].includes(state)) {
     throw new AuthError("Driver application pehle se maujood hai.", 409);
   }
-  // Everything else driver-side needs an approved driver. start/finish are
+  // Everything else driver-side needs a verified driver. start/finish are also
   // checked by the engine against the trip's assigned driver.
   // `rate` is a passenger action, so it is not in this list - the engine checks
   // that the rater owns the trip.
-  const needsApproval = ["topup", "payMode", "offer", "start", "finish"];
-  if (needsApproval.includes(type) && state !== "approved") {
-    throw new AuthError("Driver approval zaroori hai.", 403);
+  const needsApproval = ["topup", "payMode", "offer", "start", "finish", "licenceRenew"];
+  if (needsApproval.includes(type)) {
+    if (state !== "verified") throw new AuthError("Driver verification zaroori hai.", 403);
+    if (engine.isSuspended(profile)) throw new AuthError("Aap ka account suspend hai. Operator se rabta karein.", 403);
   }
+  // Uploading documents is how a driver *becomes* verified, so it only needs a
+  // profile - the engine decides when all four have arrived.
   return;
 }
 
@@ -286,7 +396,29 @@ async function routes(req, res, url) {
     await preAuthorise(actor, type, body.input ?? {});
     // Anything privileged (settings, approvals) is still admin-gated in the engine.
     const result = await engine.change(store, actor, type, body.input ?? {}, key);
+    // Notifications run after the response path is decided and swallow their
+    // own errors: a failed notification must never turn a confirmed booking
+    // into an error. A new booking fans out to every driver on the corridor;
+    // the other four events go to the one party who is waiting to hear them.
+    if (type === "book" && result && result.id) notifyDrivers(result).catch(() => {});
+    if (["offer", "select", "start", "finish", "cancel"].includes(type)) {
+      notifyParties(type, result, actor, body.input ?? {}).catch(() => {});
+    }
     return json(res, 200, result);
+  }
+
+  if (url.pathname.startsWith("/api/driver-doc/") && req.method === "GET") {
+    const actor = await actorFor(req);
+    const [, , , id, kind] = url.pathname.split("/");
+    return json(res, 200, await engine.driverDoc(store, actor, decodeURIComponent(id || ""), decodeURIComponent(kind || "")));
+  }
+
+  // The mini profile a passenger sees while choosing an offer: name, car,
+  // plate, rating and whether a photo exists. No phone, no CNIC.
+  if (url.pathname.startsWith("/api/driver-public/") && req.method === "GET") {
+    const actor = await actorFor(req);
+    const id = decodeURIComponent(url.pathname.slice("/api/driver-public/".length));
+    return json(res, 200, await engine.driverPublic(store, actor, id));
   }
 
   if (url.pathname.startsWith("/api/receipt/") && req.method === "GET") {
@@ -306,8 +438,58 @@ async function routes(req, res, url) {
     return json(res, 200, await engine.offersFor(store, actor, trip));
   }
 
+  if (url.pathname === "/api/push/key" && req.method === "GET") {
+    return json(res, 200, { key: push.publicKey(), enabled: push.enabled });
+  }
+
+  if (url.pathname === "/api/push/subscribe" && req.method === "POST") {
+    const actor = await actorFor(req);
+    const body = await readBody(req);
+    if (!push.validSubscription(body.subscription)) {
+      return json(res, 400, { error: "Subscription ghalat hai." });
+    }
+    const row = push.subscriptionRow(actor.id, body.subscription);
+    const existing = await store.get("pushsub", row.id);
+    // store.commit() wants reads as {kind, id, row}. Handing it the bare row
+    // made read.row undefined, so the revision check saw "no row" and threw
+    // Race on every re-subscribe.
+    await store.commit(existing ? [{ kind: "pushsub", id: row.id, row: existing }] : [], [row]);
+    return json(res, 200, { subscribed: true });
+  }
+
+  if (url.pathname === "/api/push/unsubscribe" && req.method === "POST") {
+    const actor = await actorFor(req);
+    const body = await readBody(req);
+    const endpoint = body && body.endpoint;
+    if (!endpoint) return json(res, 400, { error: "Endpoint chahiye." });
+    const id = push.subscriptionId(actor.id, endpoint);
+    const existing = await store.get("pushsub", id);
+    if (existing) {
+      await store.commit([{ kind: "pushsub", id, row: existing }], [push.offRow(actor.id, endpoint)]);
+    }
+    return json(res, 200, { subscribed: false });
+  }
+
   if (url.pathname === "/api/health") {
-    return json(res, 200, { ok: true, cities: engine.CITIES });
+    return json(res, 200, { ok: true, cities: engine.CITIES, push: push.enabled });
+  }
+
+  // The app itself ships inside the APK. Serving the same file from /app lets a
+  // desktop browser open it - practice mode only needs IndexedDB, so the whole
+  // prototype runs without an install or even this server's API.
+  if (req.method === "GET" && (url.pathname === "/app" || url.pathname === "/app/")) {
+    try {
+      const raw = await readFile(join(here, "..", "app", "src", "main", "assets", "start.html"), "utf8");
+      // The APK points at the public host. In a browser preview that host is
+      // unreachable, so point it at whoever served this page - the API lives on
+      // the same origin here. The edited file on disk is untouched: this is a
+      // per-request substitution, and the APK build still gets the real origin.
+      const data = Buffer.from(raw.replace(
+        'const LIVE_ORIGIN = "https://api.sawarisindh.pk";',
+        'const LIVE_ORIGIN = "";'), "utf8");
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Content-Length": data.length });
+      return res.end(data);
+    } catch { /* fall through to the 404 from static serving */ }
   }
 
   // Static files: the landing page and the APK live here, so one host serves
@@ -351,9 +533,19 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+// A test harness can swap the push transport for one that records instead of
+// delivering. Guarded by the variable name so nothing in production can ever
+// reach it: the module is only imported when PUSH_TEST_TRANSPORT is set, and
+// production has no reason to set it.
+if (process.env.PUSH_TEST_TRANSPORT) {
+  const mod = await import(process.env.PUSH_TEST_TRANSPORT);
+  push.useTransport(mod.default);
+}
+
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`Sawari Sindh API on http://0.0.0.0:${PORT}`);
   console.log(`database: ${DB_FILE}`);
+  if (process.env.PUSH_TEST_TRANSPORT) console.log("push transport: test recorder");
 });
 
 for (const signal of ["SIGINT", "SIGTERM"]) {

@@ -5,7 +5,7 @@
   "description": "Sawari Sindh: Android WebView app, backend API, and test harness",
   "type": "module",
   "scripts": {
-    "test": "node tools/engine_test.mjs && node tools/payment_test.mjs && node tests/java_syntax.mjs && node tests/build_config.mjs && node tests/signing_test.mjs && node tests/webview_sim.mjs && node tests/e2e.mjs && node tests/payment_ui.mjs && node tests/ui_visual.mjs && node tests/server_api.mjs && node tests/commercial.mjs && node tests/rating.mjs && node tests/rating_ui.mjs && node tests/rating_live.mjs && node tests/earnings.mjs && node tests/earnings_ui.mjs && node tests/ride_filter.mjs && node tests/receipt.mjs && node tests/receipt_ui.mjs && node tests/pg_store.mjs",
+    "test": "node tools/engine_test.mjs && node tools/payment_test.mjs && node tests/java_syntax.mjs && node tests/build_config.mjs && node tests/signing_test.mjs && node tests/webview_sim.mjs && node tests/e2e.mjs && node tests/payment_ui.mjs && node tests/ui_visual.mjs && node tests/server_api.mjs && node tests/commercial.mjs && node tests/rating.mjs && node tests/rating_ui.mjs && node tests/rating_live.mjs && node tests/earnings.mjs && node tests/earnings_ui.mjs && node tests/ride_filter.mjs && node tests/receipt.mjs && node tests/receipt_ui.mjs && node tests/pg_store.mjs && node tests/driver_kyc.mjs && node tests/push.mjs && node tests/operator_bookings.mjs && node tests/driver_photos.mjs && node tests/notifications.mjs && node tests/notifications_inapp.mjs",
     "test:engine": "node tools/engine_test.mjs",
     "test:payment": "node tools/payment_test.mjs",
     "test:java": "node tests/java_syntax.mjs",

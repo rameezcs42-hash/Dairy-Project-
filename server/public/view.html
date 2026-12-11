@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="ur-PK"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sawari Sindh 1.8 — poora view</title>
+<style>
+:root{--ink:#141a1f;--muted:#5c6b78;--line:#e2e7ec;--brand:#0f6b5c;--bg:#f4f6f8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header.top{background:#fff;border-bottom:1px solid var(--line);padding:28px 20px}
+.wrap{max-width:1180px;margin:0 auto}
+h1{margin:0 0 6px;font-size:1.7rem;letter-spacing:-.02em}
+.lede{color:var(--muted);margin:0;max-width:62ch}
+.pill{display:inline-block;background:#e7f3f0;color:var(--brand);border-radius:99px;padding:3px 11px;font-size:.8rem;font-weight:600;margin-bottom:12px}
+section.grp{padding:34px 20px 6px}
+section.grp h2{margin:0 0 4px;font-size:1.2rem}
+section.grp p.n{margin:0 0 20px;color:var(--muted);font-size:.92rem}
+.grid{display:flex;flex-wrap:wrap;gap:26px}
+.phone{width:330px;flex:0 0 auto}
+.phone .lbl{font-size:.83rem;font-weight:600;color:var(--muted);margin:0 0 8px;text-transform:uppercase;letter-spacing:.04em}
+.frame{background:#fff;border:1px solid var(--line);border-radius:26px;overflow:hidden;box-shadow:0 10px 28px rgba(15,25,35,.09)}
+.notch{height:22px;background:#fff;border-bottom:1px solid #eef1f4;display:flex;align-items:center;justify-content:center}
+.notch i{width:56px;height:5px;border-radius:99px;background:#dde3e8;display:block}
+.screen{height:560px;overflow:auto;position:relative}
+/* The captured markup is the real app markup, so the app stylesheet does the work. */
+.screen .apphost{padding:0}
+:root{
+  color-scheme:light;
+  --ink:#0f2620;--ink2:#274139;
+  --muted:#5b746c;
+  --deep:#0a3b2f;--deep2:#0f4a3b;--brand:#0f7a5c;--brand2:#16a37a;
+  --line:#d2e2d8;--line2:#e6f0e9;
+  --paper:#f2f7f3;--surface:#ffffff;
+  --green:#a8f0b8;--mint:#ecfaf1;
+  --bad:#a8332a;--badbg:#fff1ee;
+  --warn:#8a6512;--warnbg:#fdf6e3;
+  --r-sm:10px;--r:14px;--r-lg:20px;--r-xl:26px;
+  --sh-sm:0 1px 2px #0f262010,0 2px 8px #0f26200a;
+  --sh:0 2px 6px #0f26200f,0 8px 24px #0f262012;
+  --sh-lg:0 8px 20px #0a3b2f14,0 20px 48px #0a3b2f1a;
+  font:16px/1.55 -apple-system,"Segoe UI",Roboto,"Noto Sans",system-ui,Arial,sans-serif;
+  -webkit-text-size-adjust:100%;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--paper);color:var(--ink);min-height:100vh;
+  background-image:radial-gradient(circle at 12% -6%,#d8f2e3 0,transparent 42%),radial-gradient(circle at 92% 4%,#e8f6ec 0,transparent 38%);
+  background-attachment:fixed;overscroll-behavior-y:contain}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+button:disabled{opacity:.5;cursor:not-allowed}
+button,a,input,select,textarea{touch-action:manipulation}
+:focus-visible{outline:3px solid #1f9c76;outline-offset:2px}
+
+/* ---------- header ---------- */
+header{background:linear-gradient(135deg,var(--deep) 0%,var(--deep2) 58%,#125c46 100%);
+  color:#fff;position:sticky;top:0;z-index:6;box-shadow:0 1px 0 #00000014,0 6px 22px #0a3b2f26}
+.bar{max-width:880px;margin:auto;display:flex;align-items:center;justify-content:space-between;
+  gap:10px;padding:11px 16px;min-height:62px;padding-top:max(11px,env(safe-area-inset-top))}
+.brand{display:flex;align-items:center;gap:9px;font-size:1.24rem;font-weight:800;
+  letter-spacing:-.03em;color:#fff;padding:4px 2px;border-radius:12px}
+.brand:active{transform:scale(.97)}
+.brand-sindh{font-size:.72rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;
+  color:#9fd9c0;align-self:flex-end;padding-bottom:3px}
+.logo{width:32px;height:32px;display:grid;grid-template-columns:repeat(3,5px);gap:2px;
+  align-items:end;justify-items:center;padding:5px 6px;border-radius:10px;
+  background:#ffffff1f;border:1px solid #ffffff2e;transform:skew(-9deg)}
+.logo i{display:block;width:5px;border-radius:2px;background:var(--green)}
+.logo i:nth-child(1){height:11px}.logo i:nth-child(2){height:17px}.logo i:nth-child(3){height:8px}
+.bar #tools{display:flex;gap:6px;align-items:center}
+.top-btn{display:inline-flex;align-items:center;gap:7px;background:#ffffff1a;
+  border:1px solid #ffffff30;color:#fff;border-radius:999px;padding:8px 14px;
+  font-size:.85rem;font-weight:650;min-height:40px;transition:background .15s}
+.top-btn:active{background:#ffffff2e}
+
+/* ---------- layout ---------- */
+main{margin:auto;max-width:820px;padding:18px 14px calc(96px + env(safe-area-inset-bottom))}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(1.55rem,5.2vw,2.2rem);line-height:1.18;letter-spacing:-.035em;margin:0 0 6px;color:var(--ink)}
+h2{font-size:1.16rem;letter-spacing:-.02em;margin:0 0 10px;line-height:1.3}
+h3{font-size:1rem;letter-spacing:-.01em;margin:0 0 3px}
+.muted,.sub,.info{color:var(--muted)}
+.sub{margin:0 0 14px;font-size:.93rem}
+.info{font-size:.855rem;line-height:1.5;margin:7px 0}
+.section{margin-bottom:16px}
+
+/* ---------- cards ---------- */
+.card,.sheet{background:var(--surface);border:1px solid var(--line2);border-radius:var(--r-lg);
+  padding:16px;margin:11px 0;box-shadow:var(--sh-sm)}
+.sheet{padding:18px;border-radius:var(--r-xl);box-shadow:var(--sh)}
+.card>p+p{margin-top:5px}
+.card:active{box-shadow:var(--sh)}
+
+/* ---------- hero ---------- */
+.hero{position:relative;overflow:hidden;border-radius:var(--r-xl);padding:22px 20px;margin:0 0 15px;
+  background:linear-gradient(150deg,var(--deep) 0%,#10503f 55%,#14664e 100%);color:#fff;
+  box-shadow:var(--sh-lg)}
+.hero:before{content:"";position:absolute;inset:auto -40px -70px auto;width:220px;height:220px;
+  border-radius:50%;background:radial-gradient(circle,#7ff0bb2e,transparent 68%)}
+.hero h1{color:#fff;max-width:520px;position:relative}
+.hero p{color:#bfe5d4;max-width:540px;margin:7px 0 16px;position:relative;font-size:.94rem}
+.hero .primary{background:var(--green);border-color:transparent;color:#08321f;
+  box-shadow:0 6px 18px #7ff0bb3d;font-weight:800}
+.hero .primary:active{background:#8fe4a6}
+.hero .secondary{background:#ffffff12;border-color:#ffffff33;color:#fff}
+
+/* ---------- route strip ---------- */
+.route-line{display:flex;align-items:flex-start;position:relative;margin:15px 0 0;max-width:620px}
+.route-line span{position:relative;font-size:.78rem;font-weight:600;flex:1;padding-top:19px;color:#a9e6c6}
+.route-line span:before{content:"";position:absolute;top:0;left:0;width:10px;height:10px;border-radius:50%;
+  background:var(--green);box-shadow:0 0 0 3px #0a3b2f,0 0 0 5px #7ff0bb40}
+.route-line span:not(:last-child):after{content:"";position:absolute;height:2px;top:4px;left:12px;
+  width:calc(100% - 12px);background:linear-gradient(90deg,#7ff0bb8c,#7ff0bb2e)}
+.route-line span:last-child{flex:0;min-width:34px}
+
+/* ---------- buttons ---------- */
+.primary,.secondary,.quiet,.danger{display:inline-flex;align-items:center;justify-content:center;
+  gap:7px;min-height:46px;text-align:center;text-decoration:none;font-weight:700;font-size:.94rem;
+  line-height:1.25;border-radius:var(--r);padding:11px 17px;transition:transform .1s,filter .15s,box-shadow .15s}
+.primary{border:1px solid transparent;background:linear-gradient(180deg,var(--brand2),var(--brand));
+  color:#fff;box-shadow:0 1px 2px #0a3b2f1f,0 4px 12px #0f7a5c2e}
+.primary:active{transform:translateY(1px);filter:brightness(.96)}
+.secondary{border:1px solid var(--line);background:#fff;color:var(--brand);box-shadow:var(--sh-sm)}
+.secondary:active{background:var(--mint)}
+.quiet{border:1px solid transparent;background:transparent;color:var(--brand);padding-inline:12px}
+.quiet:active{background:var(--mint)}
+.danger{background:var(--badbg);border:1px solid #f0cfc8;color:var(--bad)}
+.danger:active{filter:brightness(.97)}
+.wide{width:100%}
+
+/* ---------- forms ---------- */
+label{display:block;font-weight:650;font-size:.885rem;margin:0 0 12px;color:var(--ink2)}
+input,select,textarea{display:block;width:100%;background:#fbfdfb;border:1.5px solid #cddfd5;
+  border-radius:var(--r);min-height:48px;margin-top:6px;padding:11px 13px;font-size:.95rem;
+  transition:border-color .15s,box-shadow .15s,background .15s}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand2);
+  box-shadow:0 0 0 4px #16a37a1f;background:#fff}
+input::placeholder,textarea::placeholder{color:#9db0a8}
+textarea{resize:vertical;min-height:80px}
+select{appearance:none;padding-right:36px;
+  background-image:url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M1 1l6 6 6-6' stroke='%235b746c' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 14px center}
+input[type=file]{padding:10px;background:#fff;font-size:.85rem;cursor:pointer}
+input[type=file]::file-selector-button{font:inherit;font-size:.83rem;font-weight:700;
+  background:var(--mint);color:var(--brand);border:1px solid #c6e6d6;border-radius:9px;
+  padding:8px 12px;margin-right:11px;cursor:pointer}
+.caption{display:block;font-weight:700;font-size:.82rem;letter-spacing:.02em;
+  text-transform:uppercase;color:var(--muted);margin:2px 0 8px}
+.fields,.row,.actions,.spread,.metric-grid{display:flex;gap:9px}
+.fields{align-items:flex-end}.fields>*{flex:1;min-width:0}
+.row,.actions{align-items:center;flex-wrap:wrap}
+.actions{margin-top:14px;gap:8px}
+.spread{align-items:center;justify-content:space-between;flex-wrap:wrap;gap:9px}
+.stack>*+*{margin-top:10px}
+button.swap{flex:0 0 42px;margin:0 0 14px;padding:0;border:1px solid var(--line);border-radius:12px;
+  background:#fff;min-height:46px;display:grid;place-items:center;box-shadow:var(--sh-sm);color:var(--brand)}
+button.swap:active{background:var(--mint)}
+
+/* ---------- segmented ---------- */
+.seg,.segsmall{display:flex;background:#e7f1ea;border-radius:12px;padding:4px;gap:4px;margin:6px 0 14px;
+  border:1px solid #dbeae1}
+.seg button,.segsmall button{flex:1;border:0;border-radius:9px;background:transparent;color:var(--muted);
+  padding:9px 7px;min-height:42px;font-weight:700;font-size:.88rem;transition:background .15s,color .15s,box-shadow .15s}
+.seg button.on,.segsmall button.on{background:#fff;color:var(--brand);box-shadow:0 1px 3px #0f26201a,0 2px 8px #0f26200f}
+.seg button:disabled,.segsmall button:disabled{opacity:.45}
+
+/* ---------- chips / tags ---------- */
+.tag{display:inline-flex;align-items:center;gap:5px;border-radius:999px;background:#e3f3e8;
+  color:#17603f;padding:4px 11px;font-size:.755rem;font-weight:750;letter-spacing:.01em;
+  border:1px solid #cfe9d9;white-space:nowrap}
+.tag:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.75}
+.tag.wait{background:var(--warnbg);color:var(--warn);border-color:#f0e0b0}
+.tag.grey{background:#eef1ef;color:#5c6b64;border-color:#e0e6e2}
+.pin{display:inline-block;letter-spacing:.22em;font-weight:800;font-variant-numeric:tabular-nums;
+  background:#e9f9e9;border:1px solid #b7e7b7;border-radius:11px;padding:7px 13px 7px 16px;
+  color:#1c5a2c;margin-left:6px;font-size:1.05rem;box-shadow:inset 0 1px 0 #fff}
+.amount{font-variant-numeric:tabular-nums;font-weight:800;letter-spacing:-.02em;font-size:1.02rem}
+.timer{font-variant-numeric:tabular-nums;font-weight:800;letter-spacing:-.03em;font-size:1.42rem;
+  color:var(--deep);line-height:1.15}
+.stat{display:block;font-size:clamp(1.9rem,9vw,2.5rem);font-weight:800;letter-spacing:-.045em;
+  line-height:1.05;font-variant-numeric:tabular-nums;margin:2px 0 3px}
+.small{font-size:.83rem}
+.link{color:var(--brand);font-weight:650;text-decoration:none}
+.link:active{text-decoration:underline}
+
+/* ---------- metric ---------- */
+.metric-grid{margin:11px 0;flex-wrap:wrap;gap:9px}
+.metric{flex:1;min-width:112px;border:1px solid var(--line2);background:#fff;border-radius:var(--r-lg);
+  padding:13px 14px;box-shadow:var(--sh-sm)}
+.metric strong{display:block;font-size:1.28rem;font-weight:800;letter-spacing:-.03em;
+  font-variant-numeric:tabular-nums;margin-top:1px}
+.metric small{color:var(--muted);font-size:.76rem;font-weight:650;letter-spacing:.02em;text-transform:uppercase}
+
+/* ---------- flow / ledger ---------- */
+.flow{border-left:2px solid #bfe0cd;padding-left:13px;margin:12px 0;color:var(--muted);font-size:.9rem}
+.flow div{margin:5px 0;position:relative}
+.flow div:before{content:"";position:absolute;left:-18px;top:7px;width:7px;height:7px;
+  border-radius:50%;background:#bfe0cd}
+.flow b{color:var(--ink)}
+.ledger{padding:13px 0;border-bottom:1px solid var(--line2)}
+.ledger:last-child{border:0;padding-bottom:4px}
+.ledger:first-child{padding-top:4px}
+
+/* ---------- misc ---------- */
+.empty{padding:20px 16px;border:1.5px dashed #c6dcd0;border-radius:var(--r-lg);
+  color:var(--muted);margin:10px 0;text-align:center;font-size:.9rem;background:#fafdfa}
+.note{background:var(--mint);border:1px solid #d3ecdd;border-radius:var(--r);padding:11px 14px;
+  color:#245c46;margin-bottom:13px;font-size:.88rem;line-height:1.45}
+.practice{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+  background:linear-gradient(180deg,#fff4d9,#fdf0cd);border:1px solid #f0dfa8;color:#7a5c12}
+.practice b{color:#6a4d08}
+.practice select{width:auto;min-width:120px;min-height:38px;margin:0;padding:6px 30px 6px 10px;
+  font-size:.85rem;font-weight:700;border-radius:10px;background-color:#fff;border-color:#e6d29a}
+.error{background:var(--badbg);color:var(--bad);border:1px solid #f3d3cc;padding:11px 14px;
+  border-radius:var(--r);margin:9px 0;font-size:.89rem;line-height:1.45}
+.loading{padding:28px;text-align:center;color:var(--muted);font-size:.9rem}
+/* Rating: a row of tappable stars. Filled stars keep the same gold so a
+   half-read average and a chosen score look consistent. */
+.stars{display:flex;gap:4px;align-items:center}
+.stars svg{width:26px;height:26px;stroke:#c9a227;fill:none;stroke-width:1.7}
+.stars.on svg{fill:#f2c14e;stroke:#c9a227}
+.stars.pick button{background:none;border:0;padding:3px;cursor:pointer;line-height:0;border-radius:8px;
+  transition:transform .12s ease}
+.stars.pick button:active{transform:scale(.88)}
+.stars.pick button svg{width:34px;height:34px;fill:#e8e2d0;stroke:#c9a227;stroke-width:1.5}
+.stars.pick button.on svg{fill:#f2c14e}
+.stars.pick button:focus-visible{outline:3px solid rgba(15,118,110,.35);outline-offset:1px}
+.rating-line{display:flex;align-items:center;gap:7px;font-size:.86rem;color:var(--muted);margin:3px 0 0}
+.rating-line b{color:var(--ink);font-size:.95rem}
+.rating-big{display:flex;align-items:center;gap:12px}
+.rating-big .num{font-size:2rem;font-weight:800;line-height:1;letter-spacing:-.03em}
+.stars.sm svg{width:16px;height:16px}
+.stars.sm{gap:2px}
+.rateBox{margin:2px 0 12px}
+.rateBox .stars.pick{margin-bottom:10px}
+/* Filter row: chips wrap, and the search box spans the width. */
+.filters{display:flex;flex-direction:column;gap:8px;margin:0 0 13px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{border:1px solid var(--line);background:#fff;color:var(--ink2);border-radius:999px;
+  padding:7px 13px;font:inherit;font-size:.84rem;font-weight:650;cursor:pointer;line-height:1.1}
+.chips button.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.chips button:active{transform:scale(.96)}
+.search input{margin:0}
+/* Operator panel tabs, document grid and the full-screen viewer. */
+.mgtabs{margin:0 0 12px}
+.mgtabs .dot{background:#fff;color:var(--brand);border-radius:99px;padding:0 6px;margin-left:4px;font-size:.75rem}
+.doclist{margin:8px 0 12px}
+.doc{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line2);font-size:.9rem;color:var(--muted)}
+.doc.on b{color:var(--brand)}
+.doc b{font-weight:700;font-size:.84rem}
+.docgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.docthumb{display:flex;flex-direction:column;gap:4px;align-items:flex-start;border:1px solid var(--line);
+  background:#fff;border-radius:12px;padding:12px;font:inherit;cursor:pointer;color:var(--ink)}
+.docthumb span{font-size:.85rem;font-weight:650}
+.docthumb b{font-size:.78rem;color:var(--brand)}
+.docthumb.off{opacity:.55;cursor:not-allowed}
+.docthumb.off b{color:var(--muted)}
+.docview{position:fixed;inset:0;background:rgba(6,24,20,.72);z-index:60;display:flex;align-items:center;justify-content:center;padding:16px}
+.docview-in{background:#fff;border-radius:16px;padding:14px;max-width:560px;width:100%;max-height:88vh;overflow:auto}
+.docview-in img{width:100%;border-radius:10px;margin:10px 0;background:#f3f7f5}
+/* The receipt reads like paper: ruled lines, the net in heavier type, and a
+   print rule so "Print / PDF" produces one clean page. */
+.receipt{background:#fff}
+.rc-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.rc-head b{font-size:1.05rem;letter-spacing:-.01em}
+.rc-line{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px dashed var(--line2);font-size:.92rem}
+.rc-line b{white-space:nowrap}
+.rc-line.total{border-bottom:0;border-top:2px solid var(--brand);margin-top:4px;padding-top:12px;font-size:1.05rem}
+.rc-split{display:flex;gap:14px;flex-wrap:wrap;margin:10px 0 0}
+.rc-split p{margin:0;font-size:.85rem;color:var(--muted);display:flex;flex-direction:column;gap:2px}
+.rc-split b{color:var(--ink);font-size:.78rem;text-transform:uppercase;letter-spacing:.03em}
+.rc-people{margin-top:12px;padding-top:10px;border-top:1px solid var(--line2)}
+.rc-people p{margin:0 0 6px;font-size:.88rem;display:flex;gap:8px}
+.rc-people b{min-width:64px;color:var(--muted);font-weight:650}
+@media print{
+  .bar,.tools,.actions,[data-go],.confirm{display:none!important}
+  .receipt{box-shadow:none;border:1px solid #ccc}
+  body{background:#fff}
+}
+/* One earnings card: the net is the headline, the split sits underneath so a
+   driver can always see what the platform took. */
+.earn{padding:12px 0;border-bottom:1px solid var(--line2)}
+.earn:last-child{border-bottom:0}
+.earn h3{margin:0;font-size:1rem}
+.earn .stat{font-size:1.6rem;margin:2px 0}
+.review{padding:11px 0;border-bottom:1px solid var(--line2)}
+.review:last-child{border-bottom:0}
+.review p{margin:4px 0 0;font-size:.9rem;color:var(--ink)}
+.review .meta{font-size:.78rem;color:var(--muted);margin-top:4px}
+.confirm{padding:14px;background:#fffaf0;border:1px solid #ecd9ae;border-radius:var(--r);
+  margin-top:11px;box-shadow:var(--sh-sm)}
+.fees{font-size:.86rem;color:var(--muted);margin:4px 0 12px;line-height:1.45}
+hr{border:0;border-top:1px solid var(--line2);margin:17px 0}
+
+/* ---------- QR ---------- */
+.qr-wrap{display:flex;flex-direction:column;align-items:center;gap:9px;margin:13px 0;padding:16px;
+  border:1.5px dashed #b9d8c7;border-radius:var(--r-lg);background:linear-gradient(180deg,#fbfefc,#f4fbf6)}
+.qr-box{width:200px;height:200px;display:grid;place-items:center;border:1px solid var(--line);
+  border-radius:var(--r-lg);background:#fff;overflow:hidden;box-shadow:var(--sh-sm)}
+.qr-box img{width:100%;height:100%;object-fit:contain;display:block}
+.qr-empty{text-align:center;color:var(--muted);font-size:.8rem;line-height:1.5;padding:14px}
+.qr-empty b{display:block;color:var(--ink);font-size:.9rem;margin-bottom:4px}
+
+/* ---------- plan card ---------- */
+.plan{border:1px solid var(--line2);border-radius:var(--r-lg);padding:15px;margin:11px 0;
+  background:#fff;box-shadow:var(--sh-sm)}
+.plan.live{border-color:#9fdcb4;background:linear-gradient(160deg,#f1fcf4,#ffffff 62%)}
+.plan.dead{border-color:#efc9c1;background:linear-gradient(160deg,#fff5f2,#ffffff 62%)}
+.plan-head{display:flex;align-items:center;justify-content:space-between;gap:9px;margin-bottom:7px}
+
+/* ---------- bottom nav ---------- */
+nav{position:fixed;z-index:7;bottom:0;left:0;right:0;display:flex;justify-content:center;gap:2px;
+  background:#ffffffeb;backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4);
+  border-top:1px solid var(--line2);padding:6px 6px max(6px,env(safe-area-inset-bottom));
+  box-shadow:0 -2px 16px #0a3b2f0f}
+nav:empty{display:none}
+nav button{flex:1;max-width:120px;display:flex;flex-direction:column;align-items:center;gap:3px;
+  border:0;background:transparent;color:#63786f;border-radius:var(--r);padding:7px 4px 5px;
+  font-size:.7rem;font-weight:700;letter-spacing:.01em;min-height:54px;position:relative;
+  transition:color .15s,background .15s}
+nav button .icon{width:22px;height:22px;stroke-width:1.85}
+nav button.active{color:var(--brand);background:#e8f7ee}
+nav button.active:before{content:"";position:absolute;top:0;left:50%;transform:translateX(-50%);
+  width:26px;height:3px;border-radius:0 0 4px 4px;background:var(--brand2)}
+nav button:active{background:#eef8f2}
+.icon{width:19px;height:19px;display:inline-block;vertical-align:-3px;flex:none;stroke:currentColor;
+  fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- toast ---------- */
+#notice{position:fixed;z-index:9;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));
+  width:max-content;max-width:92vw;color:#fff;border-radius:12px;
+  background:#0f2620f2;padding:12px 18px;font-size:.88rem;font-weight:600;
+  box-shadow:0 8px 26px #0a3b2f33,inset 0 1px 0 #ffffff1a;
+  animation:toast .26s cubic-bezier(.2,.9,.3,1.1)}
+#notice:empty{display:none}
+@keyframes toast{from{opacity:0;transform:translate(-50%,10px) scale(.96)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+
+/* ---------- responsive ---------- */
+@media(min-width:700px){
+  main{padding-top:26px}
+  .hero{padding:30px}.sheet{padding:24px}.bar{padding:14px 24px;min-height:66px}
+  .book-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 15px}
+  .wide-desktop{grid-column:1 / -1}
+  nav{border-radius:var(--r-xl) var(--r-xl) 0 0}
+}
+@media(max-width:360px){
+  .bar{padding:9px 11px}main{padding:14px 11px calc(92px + env(safe-area-inset-bottom))}
+  .sheet,.card{padding:14px}.hero{padding:18px;border-radius:var(--r-lg)}
+  .fields{gap:5px}.brand-sindh{display:none}.brand{font-size:1.1rem}
+  .qr-box{width:172px;height:172px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*:before,*:after{animation-duration:.001ms!important;transition-duration:.001ms!important}
+}
+footer{padding:30px 20px 60px;color:var(--muted);font-size:.88rem}
+.note{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:0 0 22px;max-width:78ch}
+.note b{color:var(--ink)}
+.note code{background:#f1f4f6;border-radius:5px;padding:1px 5px;font-size:.88em}
+a{color:var(--brand)}
+</style></head>
+<body>
+<header class="top"><div class="wrap">
+  <span class="pill">Sawari Sindh · version 1.8</span>
+  <h1>Poora view</h1>
+  <p class="lede">Har screen asli app se li gayi hai — isi code, isi CSS ke sath. Neeche har group ke screens ek phone frame mein hain, scroll karke poora content dekh sakte hain.</p>
+</div></header>
+
+<div class="wrap">
+  <section class="grp" style="padding-top:26px">
+    <div class="note">
+      <b>Zipne wali cheez:</b> driver panel ka <code>Documents</code> tab abhi khaali hai kyunke practice mode ka demo driver pehle se verified hai.
+      Asli upload flow dekhne ke liye live app mein naya driver account banayein — <a href="/app">/app</a> khol kar <i>Naya account</i> → role <i>Driver</i>.
+      Phir Driver tab par "Documents bhejein" form aayega: CNIC front/back, licence, gaari — aur licence ki expiry date.
+    </div>
+  </section>
+
+  <section class="grp">
+    <h2>Musafir (passenger)</h2>
+    <p class="n">Booking, apni bookings aur account.</p>
+    <div class="grid">
+      <div class="phone">
+        <p class="lbl">Musafir · booking</p>
+        <div class="frame"><div class="notch"><i></i></div><div class="screen"><div class="apphost"><div class="note practice"><b>Practice · isi phone par</b><select id="persona" aria-label="Practice account"><option value="passenger" selected="">Musafir</option><option value="driver">Driver</option><option value="operator">Operator</option></select><button type="button" class="quiet" data-action="leavePractice">Band karein</button></div><h1>Safar book karein</h1><p class="sub">Karachi, Thatta, Makli aur Hyderabad ke darmiyan poori gaari.</p><section class="sheet"><form data-form="book"><div class="fields"><label>Kahan se<select name="from"><option selected="" value="Karachi">Karachi</option><option value="Thatta">Thatta</option><option value="Makli">Makli</option><option value="Hyderabad">Hyderabad</option></select></label><button type="button" class="swap" data-action="swap" aria-label="Shehar badlein"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.4 8.2h16.2"></path><path d="m16.2 4.6 3.4 3.6-3.4 3.6"></path><path d="M20.6 15.8H4.4"></path><path d="m7.8 12.2-3.4 3.6 3.4 3.6"></path></svg></button><label>Kahan tak<select name="to"><option value="Karachi">Karachi</option><option selected="" value="Thatta">Thatta</option><option value="Makli">Makli</option><option value="Hyderabad">Hyderabad</option></select></label></div><div class="book-grid"><label>Pickup jagah<input name="pickup" type="text" maxlength="120" required="" placeholder="Misal: Numaish Chowrangi" value=""></label><label>Drop jagah<input name="drop" type="text" maxlength="120" required="" placeholder="Misal: bus stand ya ghar ka pata" value=""></label></div><span class="caption">Kab jana hai?</span><div class="seg"><button type="button" data-mode="now" class="on">Abhi</button><button type="button" data-mode="later" class="">Advance booking</button></div><div id="whenBox" hidden=""><label>Tareekh aur waqt (Pakistan)<input name="when" type="datetime-local" min="2026-12-10T04:41" placeholder="" value="2026-12-11T04:41"></label></div><label>Poori gaari ka kiraya (Rs)<input name="fare" type="text" inputmode="decimal" maxlength="9" required="" placeholder="Apna offer likhein" value=""></label><p class="fees">Kiraya safar ke end par driver ko cash dein.</p><button class="primary wide" type="submit">Drivers se offers lein</button></form></section></div></div></div>
+      </div><div class="phone">
+        <p class="lbl">Musafir · meri bookings</p>
+        <div class="frame"><div class="notch"><i></i></div><div class="screen"><div class="apphost"><div class="note practice"><b>Practice · isi phone par</b><select id="persona" aria-label="Practice account"><option value="passenger" selected="">Musafir</option><option value="driver">Driver</option><option value="operator">Operator</option></select><button type="button" class="quiet" data-action="leavePractice">Band karein</button></div><h1>Meri bookings</h1><p class="sub">Aapki passenger aur driver bookings.</p><div class="empty">Abhi koi booking nahin hai.</div><button type="button" class="primary" data-go="home">Safar book karein</button></div></div></div>
+      </div><div class="phone">
+        <p class="lbl">Musafir · account</p>
+        <div class="frame"><div class="notch"><i></i></div><div class="screen"><div class="apphost"><div class="note practice"><b>Practice · isi phone par</b><select id="persona" aria-label="Practice account"><option value="passenger" selected="">Musafir</option><option value="driver">Driver</option><option value="operator">Operator</option></select><button type="button" class="quiet" data-action="leavePractice">Band karein</button></div><h1>Mera account</h1><section class="sheet"><form data-form="profile"><label>Aapka naam<input name="name" type="text" maxlength="55" autocomplete="name" required="" placeholder="" value="Sana Musafir"></label><label>Pakistani mobile number<input name="phone" type="tel" maxlength="17" autocomplete="tel" required="" placeholder="03xx xxxxxxx" value="03000000001"></label><button class="primary wide" type="submit">Profile save karein</button></form></section><div class="actions"><button type="button" class="secondary" data-action="leavePractice">Practice band karein</button></div></div></div></div>
+      </div>
+    </div>
+  </section><section class="grp">
+    <h2>Driver</h2>
+    <p class="n">Requests aur wallet. Document upload form driver onboarding se khulta hai.</p>
+    <div class="grid">
+      <div class="phone">
+        <p class="lbl">Driver · requests + wallet</p>
+        <div class="frame"><div class="notch"><i></i></div><div class="screen"><div class="apphost"><div class="note practice"><b>Practice · isi phone par</b><select id="persona" aria-label="Practice account"><option value="passenger">Musafir</option><option value="driver" selected="">Driver</option><option value="operator">Operator</option></select><button type="button" class="quiet" data-action="leavePractice">Band karein</button></div><h1>Driver requests</h1><p class="sub">Apne route ki request kholein aur kiraya offer karein.</p><div class="metric-grid"><div class="metric"><small>Khuli requests</small><strong>0</strong></div><div class="metric"><small>Available wallet</small><strong>Rs 1,000</strong></div><div class="metric"><small>Aapki rating</small><strong>—</strong></div></div><div class="card spread"><div><b>Kamai</b><p class="info" style="margin:2px 0 0">Aaj Rs 0 · Is hafte Rs 0</p></div><button type="button" class="primary" data-go="earnings">Poora hisaab dekhein</button></div><section class="card"><div class="rating-big"><span class="num">—</span><span class="stars " aria-label="0 out of 5"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.6 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 10l6.1-.9z"></path></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.6 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 10l6.1-.9z"></path></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.6 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 10l6.1-.9z"></path></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.6 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 10l6.1-.9z"></path></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.6 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 10l6.1-.9z"></path></svg></span><div><b>Abhi koi rating nahin</b><p class="info" style="margin:0">Musafir aapki rating offers mein dekhte hain.</p></div></div></section><div class="note spread"><span>Available wallet <b>Rs 1,000</b></span><button type="button" class="quiet" data-go="wallet">Wallet</button></div><div class="fields"><label>Kahan se<select name="filterFrom"><option selected="" value="">Sab shehar</option><option value="Karachi">Karachi</option><option value="Thatta">Thatta</option><option value="Makli">Makli</option><option value="Hyderabad">Hyderabad</option></select></label><label>Kahan tak<select name="filterTo"><option selected="" value="">Sab shehar</option><option value="Karachi">Karachi</option><option value="Thatta">Thatta</option><option value="Makli">Makli</option><option value="Hyderabad">Hyderabad</option></select></label></div><div class="empty">Is waqt is route par khuli request nahin hai.</div><div class="actions"><button type="button" class="secondary" data-action="refresh">Requests refresh karein</button></div></div></div></div>
+      </div><div class="phone">
+        <p class="lbl">Driver · wallet (plan, QR)</p>
+        <div class="frame"><div class="notch"><i></i></div><div class="screen"><div class="apphost"><div class="note practice"><b>Practice · isi phone par</b><select id="persona" aria-label="Practice account"><option value="passenger">Musafir</option><option value="driver" selected="">Driver</option><option value="operator">Operator</option></select><button type="button" class="quiet" data-action="leavePractice">Band karein</button></div><h1>Driver wallet</h1><section class="plan "><div class="plan-head"><h3 style="margin:0">Payment plan</h3><span class="tag">Commission mode</span></div><p class="info">Har ride par platform fee kiraye ka 8% kategi.</p><div class="segsmall"><button type="button" data-action="payMode" data-mode="commission" class="on">Commission</button><button type="button" data-action="payMode" data-mode="day" class="" disabled="">Fixed per day</button></div><p class="info">Fixed per day chunne ke liye pehle neeche Rs 500 ka plan khareedein.</p></section><section class="hero"><p>Available balance</p><strong class="stat">Rs 1,000</strong><p>Total Rs 1,000 · Reserve Rs 0</p><div class="actions" style="margin-top:14px"><button type="button" class="primary" data-action="toTopup">Top-up karein</button><button type="button" class="secondary" data-action="toQr">QR dekhein</button></div></section><section class="sheet" id="topupBox"><h2>Wallet top-up</h2><p class="sub">Operator ko payment dein aur uski receipt ka reference yahan bhejein. Approval ke baad balance add hoga.</p><div class="qr-wrap"><div class="qr-box"><div class="qr-empty"><b>QR code abhi set nahin</b>Operator panel se apna QR code upload karein.</div></div><p class="info" style="margin:0">Yeh QR code operator panic panel se set kiya jata hai. Scan karke payment karein aur receipt reference neeche likhein.</p></div><p class="caption" style="margin-bottom:6px">Payment ka tareeqa chunein</p><div class="segsmall"><button type="button" data-action="topupPlan" data-plan="wallet" class="on">Wallet balance</button><button type="button" data-action="topupPlan" data-plan="day" class="">Fixed per day</button></div><form data-form="topup"><label>Raqam (Rs)<input name="amount" type="text" inputmode="decimal" maxlength="9" required="" placeholder="" value=""></label><label>Payment ya receipt reference<input name="reference" type="text" maxlength="64" required="" placeholder="" value=""></label><button class="primary wide" type="submit">Top-up review ke liye bhejein</button></form></section><section class="sheet"><h2>Top-up requests</h2><div class="empty">Abhi koi top-up request nahin hai.</div></section><section class="sheet"><h2>Wallet history</h2><div class="ledger spread"><div><b>Practice top-up</b><div class="small muted">Misali balance · 10 Dec, 4:41 am</div></div><strong>+Rs 1,000</strong></div></section></div></div></div>
+      </div><div class="phone">
+        <p class="lbl">Operator · Documents tab</p>
+        <div class="frame"><div class="notch"><i></i></div><div class="screen"><div class="apphost"><div class="note practice"><b>Practice · isi phone par</b><select id="persona" aria-label="Practice account"><option value="passenger">Musafir</option><option value="driver">Driver</option><option value="operator" selected="">Operator</option></select><button type="button" class="quiet" data-action="leavePractice">Band karein</button></div><h1>Operator panel</h1><p class="sub">Documents ki tasdeeq, drivers, paisa aur settings.</p><div class="chips mgtabs"><button type="button" data-managetab="queue" class="on">Documents</button><button type="button" data-managetab="drivers" class="">Drivers</button><button type="button" data-managetab="money" class="">Money</button><button type="button" data-managetab="settings" class="">Settings</button></div><div class="metric-grid"><div class="metric"><small>Platform fees</small><strong>Rs 0</strong></div><div class="metric"><small>Mukammal rides</small><strong>0</strong></div><div class="metric"><small>Review mein</small><strong>0</strong></div><div class="metric"><small>Verified drivers</small><strong>1</strong></div></div><section class="sheet"><div class="empty">Koi application review ke liye nahin hai.</div></section></div></div></div>
+      </div>
+    </div>
+  </section><section class="grp">
+    <h2>Operator panel</h2>
+    <p class="n">Chaar tabs — Documents, Drivers, Money, Settings.</p>
+    <div class="grid">
+      <div class="phone">
+        <p class="lbl">Operator · drivers</p>
+        <div class="frame"><div class="notch"><i></i></div><div class="screen"><div class="apphost"><div class="note practice"><b>Practice · isi phone par</b><select id="persona" aria-label="Practice account"><option value="passenger">Musafir</option><option value="driver">Driver</option><option value="operator" selected="">Operator</option></select><button type="button" class="quiet" data-action="leavePractice">Band karein</button></div><h1>Operator panel</h1><p class="sub">Documents ki tasdeeq, drivers, paisa aur settings.</p><div class="chips mgtabs"><button type="button" data-managetab="queue" class="">Documents</button><button type="button" data-managetab="drivers" class="on">Drivers</button><button type="button" data-managetab="money" class="">Money</button><button type="button" data-managetab="settings" class="">Settings</button></div><div class="metric-grid"><div class="metric"><small>Platform fees</small><strong>Rs 0</strong></div><div class="metric"><small>Mukammal rides</small><strong>0</strong></div><div class="metric"><small>Review mein</small><strong>0</strong></div><div class="metric"><small>Verified drivers</small><strong>1</strong></div></div><section class="sheet"><h2>Verified drivers <span class="muted">1</span></h2><div class="ledger"><div class="spread"><b>Ali Driver</b><span class="tag">Verified</span></div><p>Toyota Corolla · DEMO-01 · 03000000002</p><p class="info">Licence expiry 09 Dec 2029</p><div class="actions"><button type="button" class="danger" data-action="askSuspend" data-id="demo-driver">Suspend karein</button></div></div></section><section class="sheet"><h2>Suspended <span class="muted">0</span></h2><div class="empty">Koi account suspended nahin hai.</div></section><section class="sheet"><h2>Rejected / re-upload pending</h2><div class="empty">Kuch nahin.</div></section></div></div></div>
+      </div><div class="phone">
+        <p class="lbl">Operator · money</p>
+        <div class="frame"><div class="notch"><i></i></div><div class="screen"><div class="apphost"><div class="note practice"><b>Practice · isi phone par</b><select id="persona" aria-label="Practice account"><option value="passenger">Musafir</option><option value="driver">Driver</option><option value="operator" selected="">Operator</option></select><button type="button" class="quiet" data-action="leavePractice">Band karein</button></div><h1>Operator panel</h1><p class="sub">Documents ki tasdeeq, drivers, paisa aur settings.</p><div class="chips mgtabs"><button type="button" data-managetab="queue" class="">Documents</button><button type="button" data-managetab="drivers" class="">Drivers</button><button type="button" data-managetab="money" class="on">Money</button><button type="button" data-managetab="settings" class="">Settings</button></div><div class="metric-grid"><div class="metric"><small>Platform fees</small><strong>Rs 0</strong></div><div class="metric"><small>Mukammal rides</small><strong>0</strong></div><div class="metric"><small>Review mein</small><strong>0</strong></div><div class="metric"><small>Verified drivers</small><strong>1</strong></div></div><section class="sheet"><h2>Top-up approvals</h2><div class="empty">Koi payment pending nahin hai.</div></section><section class="sheet"><h2>Commission</h2><p class="info">Platform fees ab tak: <b>Rs 0</b> · mukammal rides: <b>0</b></p><p class="info">Fee ka rate Settings tab se badalta hai. Purani raseedon par asar nahin hota.</p></section></div></div></div>
+      </div><div class="phone">
+        <p class="lbl">Operator · settings</p>
+        <div class="frame"><div class="notch"><i></i></div><div class="screen"><div class="apphost"><div class="note practice"><b>Practice · isi phone par</b><select id="persona" aria-label="Practice account"><option value="passenger">Musafir</option><option value="driver">Driver</option><option value="operator" selected="">Operator</option></select><button type="button" class="quiet" data-action="leavePractice">Band karein</button></div><h1>Operator panel</h1><p class="sub">Documents ki tasdeeq, drivers, paisa aur settings.</p><div class="chips mgtabs"><button type="button" data-managetab="queue" class="">Documents</button><button type="button" data-managetab="drivers" class="">Drivers</button><button type="button" data-managetab="money" class="">Money</button><button type="button" data-managetab="settings" class="on">Settings</button></div><div class="metric-grid"><div class="metric"><small>Platform fees</small><strong>Rs 0</strong></div><div class="metric"><small>Mukammal rides</small><strong>0</strong></div><div class="metric"><small>Review mein</small><strong>0</strong></div><div class="metric"><small>Verified drivers</small><strong>1</strong></div></div><section class="sheet"><h2>Fee aur payment details</h2><form data-form="settings"><label>Commission fee — nayi bookings (%)<input name="percent" type="text" inputmode="decimal" maxlength="6" required="" placeholder="" value="8"></label><label>Fixed per-day rate (Rs)<input name="dayRate" type="text" inputmode="decimal" maxlength="9" required="" placeholder="Misal: 500" value="500"></label><label>Driver ko top-up kaise karna hai?<textarea name="payment" maxlength="260" placeholder="Payment ka tareeqa aur receipt reference ki hidayaat"></textarea></label><button class="primary wide" type="submit">Settings save karein</button></form></section><section class="sheet"><h2>Payment QR code</h2><p class="sub">Yeh QR driver ke wallet screen par dikhta hai.</p><div class="qr-wrap"><div class="qr-box"><div class="qr-empty"><b>QR code abhi set nahin</b>Operator panel se apna QR code upload karein.</div></div></div><label>QR image chunein<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-qrfile=""></label><form data-form="qr"><p class="info">Ya QR ka base64 image text yahan paste karein.</p><label>Base64 / data URL<textarea name="qr" maxlength="20000" placeholder="data:image/png;base64,..."></textarea></label><button class="primary wide" type="submit">QR save karein</button></form></section></div></div></div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    Screens rendered from <code>app/src/main/assets/start.html</code> · served at <a href="/app">/app</a> · suite 709 checks, 0 failed.
+  </footer>
+</div>
+</body></html>

@@ -66,6 +66,11 @@ ok(txt().includes("pehle neeche Rs 500"), "guidance text explains how to unlock 
 console.log("\n=== Admin panel: rate + QR controls ===");
 pick("operator"); await wait(900);
 ok(txt().includes("Operator panel"), "operator lands on the panel");
+// The panel is tabbed now: settings live behind their own tab, not on the first
+// screen an operator sees.
+const settingsTab=[...w.document.querySelectorAll('[data-managetab="settings"]')][0];
+ok(!!settingsTab, "the settings tab exists");
+if(settingsTab){ settingsTab.dispatchEvent(new w.MouseEvent("click",{bubbles:true})); await wait(300); }
 const t3 = txt();
 ok(t3.includes("Commission fee"), "commission fee field present");
 ok(t3.includes("Fixed per-day rate"), "per-day rate field present");
