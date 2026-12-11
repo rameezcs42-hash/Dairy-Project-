@@ -481,12 +481,32 @@ function readExpiry(raw,now=Date.now()){
 // One document image, fetched only when the operator opens it. Four photos per
 // driver in the list would make the review page unusable on a phone.
 async function driverDoc(repo,actor,id,kind){
-  requireThat(actor&&actor.admin,"Sirf operator yeh kaam kar sakta hai.",403);
-  requireThat(["cnicFront","cnicBack","licenceFront","vehicleDoc"].includes(kind),"Document qism ghalat hai.",422);
+  // A passenger booking a ride may see the driver's face and the car, because
+  // that is the whole point of the mini profile. Identity documents stay
+  // operator-only: CNIC and licence are not a stranger's business.
+  const publicKinds=["driverPhoto","vehiclePhoto"];
+  const link=await repo.list("trip",{},500);
+  const actorId=actor&&actor.id;
+  const connected=link.some(r=>r.body.driver===String(id)&&(r.body.passenger===actorId||r.body.driver===actorId));
+  requireThat(actor&&(actor.admin||(publicKinds.includes(kind)&&connected)),"Sirf operator yeh kaam kar sakta hai.",403);
+  requireThat(["cnicFront","cnicBack","licenceFront","vehicleDoc","driverPhoto","vehiclePhoto"].includes(kind),"Document qism ghalat hai.",422);
   const usr=value(await repo.get("profile",String(id||"")),"Driver nahin mila.");
   const doc=usr.docs&&usr.docs[kind];
   requireThat(doc&&doc.data,"Yeh document upload nahin hua.",404);
   return {kind,name:doc.name||kind,at:doc.at||0,data:doc.data};
+}
+// What a passenger sees before choosing an offer: the face, the car, and the
+// rating. Deliberately small - it is a card in a list, not a profile page.
+// No phone number, no CNIC, no licence: those come after the ride is confirmed.
+async function driverPublic(repo,actor,id){
+  const usr=value(await repo.get("profile",String(id||"")),"Driver nahin mila.");
+  requireThat(driverStateOf(usr)==="verified","Yeh driver verified nahin hai.",403);
+  return {id:String(id),
+    name:usr.name||"",car:usr.car||"",plate:usr.plate||"",
+    rating:usr.rating||0,ratingCount:usr.ratingCount||0,
+    rides:usr.completedRides||0,
+    photo:(usr.docs&&usr.docs.driverPhoto&&usr.docs.driverPhoto.data)?true:false,
+    carPhoto:(usr.docs&&usr.docs.vehiclePhoto&&usr.docs.vehiclePhoto.data)?true:false};
 }
 function checkDriver(u){
   requireThat(u,"Pehle apna profile banayein.",403);
@@ -510,7 +530,15 @@ function openNow(trip,now){return trip.status==="open" && trip.expires>now;}
 // server, so it needs this inside the engine block.
 function statusOfAdmin(t,now){return t.status==="open" && t.expires<=now ? "expired" : t.status;}
 function requireOpen(trip,now){requireThat(openNow(trip,now),"Yeh request ab available nahin hai.",409);}
-function contact(u) {return {name:u.name,phone:u.phone,car:u.car||"",plate:u.plate||""};}
+// A confirmed counterparty, as bare data. photo/carPhoto are flags so the card
+// knows whether to offer the picture at all; the bytes are fetched separately.
+function contact(u) {
+  const docs=u.docs||{};
+  return {name:u.name,phone:u.phone,car:u.car||"",plate:u.plate||"",
+    rating:u.rating||0,ratingCount:u.ratingCount||0,
+    photo:!!(docs.driverPhoto&&docs.driverPhoto.data),
+    carPhoto:!!(docs.vehiclePhoto&&docs.vehiclePhoto.data)};
+}
 // Read-only report for GET /api/earnings. Nothing is written, so it runs
 // outside a WorkUnit: the trips are already committed and the numbers are
 // computed from them.
@@ -610,8 +638,10 @@ function earnings(me,trips,now=Date.now()){
 function cleanTrip(r,viewer) {
   const own=r.passenger===viewer, assigned=r.driver===viewer;
   const result={id:r.id,from:cityName(r.from),to:cityName(r.to),when:r.when,instant:r.instant,expires:r.expires,offer:r.offer,rate:r.rate,status:r.status};
+  // driver is the id of whoever took the ride. The passenger's card needs it to
+  // ask for that driver's photo; the driver's own view already knows.
   if(own||assigned)Object.assign(result,{pickup:r.pickup,drop:r.drop,fare:r.fare,fee:r.fee,duration:r.duration,
-    counterparty:own?r.driverContact:r.passengerContact});
+    driver:r.driver||"",counterparty:own?r.driverContact:r.passengerContact});
   if(own&&r.status==="booked")result.pin=r.pin;
   // A passenger who already rated this trip should see their stars, not a form.
   if(own&&r.status==="completed")result.rating=r.rating||null;
@@ -674,8 +704,12 @@ async function mutate(u,actor,type,d,now) {
     const st=driverStateOf(profile);
     requireThat(st!=="verified","Verified account ke documents dobara submit nahin hote. Support se rabta karein.",409);
     const docs={...profile.docs};
+    // driverPhoto and vehiclePhoto are the two pictures a passenger actually
+    // looks at: whose face is coming, and which car. They ride along with the
+    // documents so there is one upload path and one review queue.
     const kinds=[["cnicFront","CNIC ka aage ka hissa"],["cnicBack","CNIC ka peeche ka hissa"],
-      ["licenceFront","Licence ki tasveer"],["vehicleDoc","Gaari ki registration"]];
+      ["licenceFront","Licence ki tasveer"],["vehicleDoc","Gaari ki registration"],
+      ["driverPhoto","Driver ki photo"],["vehiclePhoto","Gaari ki tasveer"]];
     let added=0;
     for(const [key,name] of kinds){
       if(d[key]===undefined)continue;
@@ -687,7 +721,12 @@ async function mutate(u,actor,type,d,now) {
     // The state only moves to docs_pending when all four are actually present;
     // a partial upload stays unregistered so the driver keeps seeing what is
     // missing instead of waiting for a review that cannot happen.
-    const complete=kinds.every(([key])=>docs[key]&&docs[key].data);
+    // The four identity documents are what verification is made of. The face
+    // and the car are strongly wanted but not a legal requirement: a driver
+    // without a phone camera that works should still be able to earn. The
+    // operator sees the gap on the card and can ask for it by phone.
+    const required=["cnicFront","cnicBack","licenceFront","vehicleDoc"];
+    const complete=required.every(k=>docs[k]&&docs[k].data);
     await u.put(profileEntry(aid,{...profile,docs,driverState:complete?"docs_pending":st,submittedDocs:submitted},now));
     return {submitted,complete,driverState:complete?"docs_pending":st};
   }
@@ -966,9 +1005,21 @@ async function dashboard(repo,actor,now=Date.now(),route={}){
     const [verifiedRows,suspendedRows,rejectedRows]=await Promise.all([
       repo.list("profile",{s:"verified"},200),repo.list("profile",{s:"suspended"},200),
       repo.list("profile",{s:"docs_rejected"},200)]);
-    const brief=(r)=>({id:r.id,name:r.body.name,phone:r.body.phone,car:r.body.car||"",
+    // Every wallet in one read, then joined on the driver id. Asking per driver
+    // would be N round trips for a list the operator opens on every shift.
+    const wallets=new Map((await repo.list("wallet",{},400)).map(w=>[w.id,w.body]));
+    const brief=(r)=>{
+      const w=wallets.get(r.id);
+      return {id:r.id,name:r.body.name,phone:r.body.phone,car:r.body.car||"",
       plate:r.body.plate||"",licence:r.body.licence||null,verifiedAt:r.body.verifiedAt||0,
-      suspendNote:r.body.suspendNote||"",reviewNote:r.body.reviewNote||""});
+      suspendNote:r.body.suspendNote||"",reviewNote:r.body.reviewNote||"",
+      // The operator settles cash disputes, so the driver's own money has to be
+      // on the same card as the driver. available is what is not already held
+      // against a live ride.
+      balance:w?w.balance:0,held:w?w.held:0,available:w?w.balance-w.held:0,
+      photo:!!(r.body.docs&&r.body.docs.driverPhoto&&r.body.docs.driverPhoto.data),
+      carPhoto:!!(r.body.docs&&r.body.docs.vehiclePhoto&&r.body.docs.vehiclePhoto.data)};
+    };
     state.driverRoster=verifiedRows.map(brief);
     state.suspended=suspendedRows.map(brief);
     state.rejected=rejectedRows.map(brief);
@@ -1020,7 +1071,13 @@ async function offersFor(repo,actor,id){
   const rows=[];
   for(const r of offers){
     const live=(await repo.get("profile",r.body.driver))?.body||{};
-    rows.push({...r.body,rating:live.rating||0,ratingCount:live.ratingCount||0});
+    // photo and carPhoto are booleans, not images: the offer list is rendered
+    // many times over, and pulling five photos per card would make the
+    // passenger wait. The picture is fetched once, when the card is drawn.
+    rows.push({...r.body,rating:live.rating||0,ratingCount:live.ratingCount||0,
+      name:live.name||"",car:live.car||"",plate:live.plate||"",
+      photo:!!(live.docs&&live.docs.driverPhoto&&live.docs.driverPhoto.data),
+      carPhoto:!!(live.docs&&live.docs.vehiclePhoto&&live.docs.vehiclePhoto.data)});
   }
   return rows.sort((a,b)=>a.fare-b.fare);
 }
@@ -1462,7 +1519,8 @@ function driverOnboarding(){
 function docStatusList(me){
   const docs=(me&&me.docs)||{};
   const kinds=[["cnicFront","CNIC (aage)"],["cnicBack","CNIC (peeche)"],
-    ["licenceFront","Driving licence"],["vehicleDoc","Gaari ki registration"]];
+    ["licenceFront","Driving licence"],["vehicleDoc","Gaari ki registration"],
+    ["driverPhoto","Apni photo"],["vehiclePhoto","Gaari ki tasveer"]];
   return '<div class="doclist">'+kinds.map(([key,label])=>{
     const got=docs[key]&&docs[key].data;
     return '<div class="doc'+(got?" on":"")+'"><span>'+label+'</span><b>'+(got?"✓ mil gaya":"✗ baqi hai")+'</b></div>';
@@ -1499,7 +1557,12 @@ function docUploadForm(button){
     '<label>CNIC (aage)<input type="file" accept="image/*" capture="environment" name="cnicFront"></label>'+
     '<label>CNIC (peeche)<input type="file" accept="image/*" capture="environment" name="cnicBack"></label>'+
     '<label>Driving licence<input type="file" accept="image/*" capture="environment" name="licenceFront"></label>'+
-    '<label>Gaari ki registration<input type="file" accept="image/*" capture="environment" name="vehicleDoc"></label>',
+    '<label>Gaari ki registration<input type="file" accept="image/*" capture="environment" name="vehicleDoc"></label>'+
+    // These two are the passenger-facing pictures: the driver's own face, and
+    // the car as it looks now. The front camera is not forced for the car -
+    // a driver standing beside it will point the back camera at it anyway.
+    '<label>Apni photo (saaf chehra)<input type="file" accept="image/*" capture="user" name="driverPhoto"></label>'+
+    '<label>Gaari ki tasveer<input type="file" accept="image/*" name="vehiclePhoto"></label>',
     button);
 }
 function earningsScreen(){
@@ -1567,9 +1630,23 @@ function receiptText(r){
     r.driverName?("Driver: "+r.driverName+(r.plate?" ("+r.plate+")":"")):"",
     "Musafir: "+(r.passengerName||"")].filter(Boolean).join("\n");
 }
-function contactBlock(c){
-  if(!c)return "";return '<div class="card"><h3>'+esc(c.name)+'</h3>'+(c.car?'<p>'+esc(c.car)+' · '+esc(c.plate)+'</p>':'')+
-    '<p>Mobile <b>'+esc(c.phone)+'</b></p>'+(!practice?'<div class="actions"><a class="secondary" href="tel:'+esc(c.phone)+'">Call karein</a></div>':'')+'</div>';
+// The driver card a passenger sees once a ride is theirs. Face, car, plate,
+// rating and one tap to call. The pictures are fetched through driverDoc, which
+// lets a passenger who shares a trip see exactly these two and nothing else.
+function driverCard(c,id){
+  if(!c)return "";
+  const shot=(kind,alt,cls)=>'<button type="button" class="'+cls+'" data-action="viewDoc" data-kind="'+kind+'" data-id="'+esc(id||"")+'" aria-label="'+esc(alt)+'">'+
+    '<span>'+esc(alt)+'</span></button>';
+  return '<div class="card driver-card">'+
+    '<div class="spread"><h3>'+esc(c.name)+'</h3>'+stars(c.rating||0,"sm")+'</div>'+
+    (c.car?'<p class="info">'+esc(c.car)+' · <b>'+esc(c.plate)+'</b></p>':'')+
+    ((id&&(c.photo||c.carPhoto))?'<div class="docgrid">'+
+      (c.photo?shot("driverPhoto","Driver ki photo","docthumb"):"")+
+      (c.carPhoto?shot("vehiclePhoto","Gaari ki tasveer","docthumb"):"")+
+    '</div>':'')+
+    '<p class="info">Mobile <b>'+esc(c.phone)+'</b></p>'+
+    (!practice?'<div class="actions"><a class="secondary" href="tel:'+esc(c.phone)+'">Call karein</a></div>':'')+
+    '</div>';
 }
 function detail(){
   const mine=state.my.find(t=>t.id===detailId),assigned=state.assigned.find(t=>t.id===detailId),r=mine||assigned||state.open.find(t=>t.id===detailId);
@@ -1589,7 +1666,17 @@ function detail(){
     form("offer",field("Poori gaari ka offer (Rs)","fare",{val:(r.myQuote||r.offer)/100,numeric:true,max:9})+'<p id="quoteFee" class="fees">Is offer ki fee '+rs(moneyFee(r.myQuote||r.offer,r.rate))+'</p>',r.myQuote?"Offer update karein":"Offer bhejein")+'</section>';
   if(mine&&phase==="open"){
     out+='<section><div class="spread"><h2>Driver offers</h2>'+action("refresh","Refresh","quiet")+'</div>'+
-      (offerList.length?offerList.map(x=>'<div class="card"><div class="spread"><h3>'+esc(x.name)+'</h3><b>'+rs(x.fare)+'</b></div><p>'+esc(x.car)+' · '+esc(x.plate)+' · '+esc(x.duration||180)+' min ka andaza</p>'+ratingLine(x.rating,x.ratingCount)+'<div class="actions">'+action("choose","Yeh driver chunein","primary",'data-id="'+esc(x.driver)+'"')+'</div></div>').join(""):empty("Drivers ke offers yahan aayenge. Screen khuli ho to yeh khud update hoti hai."))+'</section>';
+      (offerList.length?offerList.map(x=>'<div class="card offer-card">'+
+        '<div class="spread"><h3>'+esc(x.name)+'</h3><b>'+rs(x.fare)+'</b></div>'+
+        '<div class="who"><span>'+esc(x.car)+' · '+esc(x.plate)+'</span></div>'+
+        ratingLine(x.rating,x.ratingCount)+
+        // The pictures answer "which car is this and who is driving" before the
+        // passenger spends money. Small buttons, opened big on tap.
+        ((x.photo||x.carPhoto)?'<div class="docgrid">'+
+          (x.photo?action("viewDoc","Driver photo","docthumb",'data-kind="driverPhoto" data-id="'+esc(x.driver)+'"'):"")+
+          (x.carPhoto?action("viewDoc","Gaari","docthumb",'data-kind="vehiclePhoto" data-id="'+esc(x.driver)+'"'):"")+
+        '</div>':'')+
+        '<div class="actions">'+action("choose","Yeh driver chunein","primary",'data-id="'+esc(x.driver)+'"')+'</div></div>').join(""):empty("Drivers ke offers yahan aayenge. Screen khuli ho to yeh khud update hoti hai."))+'</section>';
   }
   // Rating form: only the trip's own passenger, only once the ride is done.
   // r.rating is stamped by the engine, so a rated trip shows the stars instead.
@@ -1607,7 +1694,7 @@ function detail(){
           field("Tabsira (optional, 200 harf tak)","comment",{max:200,opt:true,hint:"Gaari saaf thi, waqt par pohnche..."})+
           '</div>',"Rating bhejein")+'</section>';
   }
-  if(r.counterparty)out+=contactBlock(r.counterparty);
+  if(r.counterparty)out+=driverCard(r.counterparty,r.driver||"");
   if(assigned&&phase==="booked")out+='<section class="sheet"><h2>Pickup par ride shuru karein</h2>'+form("start",field("Passenger ka 4 digit PIN","pin",{hint:"0000",max:4}),"Ride shuru karein")+'</section>';
   if(assigned&&phase==="underway")out+='<section class="sheet"><p>Passenger se agreed kiraya <b>'+rs(r.fare)+'</b> cash wasool karein. Completion par wallet se '+rs(r.fee)+' fee kategi.</p><div class="actions">'+action("askFinish","Ride mukammal karein","primary")+'</div></section>';
   if((mine||assigned)&&["open","booked"].includes(phase))out+='<div class="actions">'+action("askCancel","Booking cancel karein","danger")+'</div>';
@@ -1701,7 +1788,10 @@ function manageQueue(){
   return state.applications.map(x=>{
     const lic=x.licence||{};
     const lapsed=lic.expiry&&lic.expiry<=Date.now();
-    const docs=[["cnicFront","CNIC aage"],["cnicBack","CNIC peeche"],["licenceFront","Licence"],["vehicleDoc","Registration"]];
+    // The face and the car lead the row: they are what the passenger judges,
+    // so a missing one should be the first thing the operator notices.
+    const docs=[["driverPhoto","Driver photo"],["vehiclePhoto","Gaari"],
+      ["cnicFront","CNIC aage"],["cnicBack","CNIC peeche"],["licenceFront","Licence"],["vehicleDoc","Registration"]];
     return '<section class="sheet"><div class="spread"><h3>'+esc(x.name||"")+'</h3>'+
       (lapsed?'<span class="tag grey">Licence khatam</span>':'<span class="tag wait">Review</span>')+'</div>'+
       '<p class="info">'+esc(x.car||"")+' · '+esc(x.plate||"")+' · '+esc(x.phone||"")+'</p>'+
@@ -1723,9 +1813,24 @@ function manageQueue(){
 // because the documents stay approved either way.
 function manageDrivers(){
   const roster=state.driverRoster||[], suspended=state.suspended||[], rejected=state.rejected||[];
+  // A row now carries the two numbers the operator is asked about on the phone:
+  // who is driving (face + car) and what is in their wallet. Both pictures are
+  // opened through the same driver-doc endpoint the review queue uses, so there
+  // is one permission check for images in the whole app.
+  const shots=(d,kind)=>'<div class="docgrid">'+
+    '<button type="button" class="docthumb'+(d.photo?"":" off")+'" data-action="viewDoc" data-kind="driverPhoto" data-id="'+esc(d.id)+'"'+(d.photo?"":" disabled")+'>'+
+      '<span>Driver photo</span><b>'+(d.photo?"dekhein":"nahin hai")+'</b></button>'+
+    '<button type="button" class="docthumb'+(d.carPhoto?"":" off")+'" data-action="viewDoc" data-kind="vehiclePhoto" data-id="'+esc(d.id)+'"'+(d.carPhoto?"":" disabled")+'>'+
+      '<span>Gaari</span><b>'+(d.carPhoto?"dekhein":"nahin hai")+'</b></button>'+
+    (kind!=="verified"?"":'<button type="button" class="docthumb" data-action="viewDoc" data-kind="licenceFront" data-id="'+esc(d.id)+'"><span>Licence</span><b>dekhein</b></button>')+
+    '</div>';
+  const money=(d)=>'<div class="metric-grid"><div class="metric"><small>Wallet balance</small><strong>'+rs(d.balance||0)+'</strong></div>'+
+    '<div class="metric"><small>Hold mein</small><strong>'+rs(d.held||0)+'</strong></div>'+
+    '<div class="metric"><small>Available</small><strong>'+rs(d.available||0)+'</strong></div></div>';
   const row=(d,kind)=>'<div class="ledger"><div class="spread"><b>'+esc(d.name||"")+'</b>'+
     (kind==="suspended"?'<span class="tag grey">Suspend</span>':'<span class="tag">Verified</span>')+'</div>'+
     '<p>'+esc(d.car||"")+' · '+esc(d.plate||"")+' · '+esc(d.phone||"")+'</p>'+
+    money(d)+shots(d,kind)+
     (d.licence&&d.licence.expiry?'<p class="info">Licence expiry '+esc(dateOnly(d.licence.expiry))+
       (d.licence.expiry<=Date.now()?' · <b style="color:#a1332b">khatam</b>':'')+'</p>':'')+
     (kind==="suspended"&&d.suspendNote?'<p class="info">Wajah: '+esc(d.suspendNote)+'</p>':'')+
@@ -1924,7 +2029,7 @@ function render(){
  if(driverStateOf(state.me)==="unregistered")tabs[2]=["driver","Driver"];
  nav.innerHTML=tabs.map(([id,t])=>'<button data-go="'+id+'" class="'+(id===screen?"active":"")+'" aria-label="'+t+'">'+ico(id)+'<span>'+t+'</span></button>').join("");
  const body=({home,trips,driver,earnings:earningsScreen,wallet,account,manage,detail,receipt:receiptScreen}[screen]||home)();
- const viewer=state.docView?docViewer(state.docView):"";
+ const viewer=docView?docViewer(docView):"";
  main.innerHTML=banner+body+viewer;
 }
 function keepPage(){try{history.pushState({raahi:screen,trip:detailId},"",location.href);}catch(e){/* file:// has origin null - history API is unavailable */}}
@@ -1973,7 +2078,7 @@ document.addEventListener("submit",e=>{
    // operator QR already uses. Each one is size-checked before sending: a
    // 6 MB phone photo would fail at the server with a useless error.
    await submitWithFiles(name,form,{
-     driverDocuments:["cnicFront","cnicBack","licenceFront","vehicleDoc"],
+     driverDocuments:["cnicFront","cnicBack","licenceFront","vehicleDoc","driverPhoto","vehiclePhoto"],
      licenceRenew:["licenceFront"]
    }[name],{
      driverDocuments:"Documents bhej diye. Operator review karega.",
@@ -2020,6 +2125,22 @@ document.addEventListener("click",e=>{
    await reload();return;
   }
   if(act==="bookBack"){bookId="";bookOffers=null;render();window.scrollTo(0,0);return;}
+  if(act==="viewDoc"){
+    // The queue ships without the images (already stripped server-side), so the
+    // one the operator asked for is fetched on demand. Practice mode reads it
+    // straight out of the local record.
+    const id=b.dataset.id||"",kind=b.dataset.kind||"";
+    try{
+      docView= practice
+        ? await (async()=>{const r=value(await db.get("profile",id));const doc=r&&r.docs&&r.docs[kind];
+            return doc&&doc.data?{kind,name:doc.name||kind,at:doc.at||0,data:doc.data}:null;})()
+        : await api("driver-doc/"+encodeURIComponent(id)+"/"+encodeURIComponent(kind));
+      if(!docView)throw Error("Yeh document upload nahin hua.");
+      render();
+    }catch(e){flash(e.message);}
+    return;
+  }
+  if(act==="closeDoc"){docView=null;render();return;}
   if(act==="pushOff"){await disablePush();flash("Notification band kar di.");await reload();return;}
   if(act==="practice"){await startPractice();return;}
   if(act==="leavePractice"){practice=false;state=null;screen="home";confirmAction=null;try{history.replaceState(null,"",location.pathname+(embedded&&!offlineFile?"?android=1":""));}catch(e){}await boot();return;}

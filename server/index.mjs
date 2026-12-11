@@ -348,6 +348,14 @@ async function routes(req, res, url) {
     return json(res, 200, await engine.driverDoc(store, actor, decodeURIComponent(id || ""), decodeURIComponent(kind || "")));
   }
 
+  // The mini profile a passenger sees while choosing an offer: name, car,
+  // plate, rating and whether a photo exists. No phone, no CNIC.
+  if (url.pathname.startsWith("/api/driver-public/") && req.method === "GET") {
+    const actor = await actorFor(req);
+    const id = decodeURIComponent(url.pathname.slice("/api/driver-public/".length));
+    return json(res, 200, await engine.driverPublic(store, actor, id));
+  }
+
   if (url.pathname.startsWith("/api/receipt/") && req.method === "GET") {
     const actor = await actorFor(req);
     const id = decodeURIComponent(url.pathname.slice("/api/receipt/".length));

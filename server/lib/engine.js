@@ -147,12 +147,32 @@ function readExpiry(raw,now=Date.now()){
 // One document image, fetched only when the operator opens it. Four photos per
 // driver in the list would make the review page unusable on a phone.
 async function driverDoc(repo,actor,id,kind){
-  requireThat(actor&&actor.admin,"Sirf operator yeh kaam kar sakta hai.",403);
-  requireThat(["cnicFront","cnicBack","licenceFront","vehicleDoc"].includes(kind),"Document qism ghalat hai.",422);
+  // A passenger booking a ride may see the driver's face and the car, because
+  // that is the whole point of the mini profile. Identity documents stay
+  // operator-only: CNIC and licence are not a stranger's business.
+  const publicKinds=["driverPhoto","vehiclePhoto"];
+  const link=await repo.list("trip",{},500);
+  const actorId=actor&&actor.id;
+  const connected=link.some(r=>r.body.driver===String(id)&&(r.body.passenger===actorId||r.body.driver===actorId));
+  requireThat(actor&&(actor.admin||(publicKinds.includes(kind)&&connected)),"Sirf operator yeh kaam kar sakta hai.",403);
+  requireThat(["cnicFront","cnicBack","licenceFront","vehicleDoc","driverPhoto","vehiclePhoto"].includes(kind),"Document qism ghalat hai.",422);
   const usr=value(await repo.get("profile",String(id||"")),"Driver nahin mila.");
   const doc=usr.docs&&usr.docs[kind];
   requireThat(doc&&doc.data,"Yeh document upload nahin hua.",404);
   return {kind,name:doc.name||kind,at:doc.at||0,data:doc.data};
+}
+// What a passenger sees before choosing an offer: the face, the car, and the
+// rating. Deliberately small - it is a card in a list, not a profile page.
+// No phone number, no CNIC, no licence: those come after the ride is confirmed.
+async function driverPublic(repo,actor,id){
+  const usr=value(await repo.get("profile",String(id||"")),"Driver nahin mila.");
+  requireThat(driverStateOf(usr)==="verified","Yeh driver verified nahin hai.",403);
+  return {id:String(id),
+    name:usr.name||"",car:usr.car||"",plate:usr.plate||"",
+    rating:usr.rating||0,ratingCount:usr.ratingCount||0,
+    rides:usr.completedRides||0,
+    photo:(usr.docs&&usr.docs.driverPhoto&&usr.docs.driverPhoto.data)?true:false,
+    carPhoto:(usr.docs&&usr.docs.vehiclePhoto&&usr.docs.vehiclePhoto.data)?true:false};
 }
 function checkDriver(u){
   requireThat(u,"Pehle apna profile banayein.",403);
@@ -176,7 +196,15 @@ function openNow(trip,now){return trip.status==="open" && trip.expires>now;}
 // server, so it needs this inside the engine block.
 function statusOfAdmin(t,now){return t.status==="open" && t.expires<=now ? "expired" : t.status;}
 function requireOpen(trip,now){requireThat(openNow(trip,now),"Yeh request ab available nahin hai.",409);}
-function contact(u) {return {name:u.name,phone:u.phone,car:u.car||"",plate:u.plate||""};}
+// A confirmed counterparty, as bare data. photo/carPhoto are flags so the card
+// knows whether to offer the picture at all; the bytes are fetched separately.
+function contact(u) {
+  const docs=u.docs||{};
+  return {name:u.name,phone:u.phone,car:u.car||"",plate:u.plate||"",
+    rating:u.rating||0,ratingCount:u.ratingCount||0,
+    photo:!!(docs.driverPhoto&&docs.driverPhoto.data),
+    carPhoto:!!(docs.vehiclePhoto&&docs.vehiclePhoto.data)};
+}
 // Read-only report for GET /api/earnings. Nothing is written, so it runs
 // outside a WorkUnit: the trips are already committed and the numbers are
 // computed from them.
@@ -276,8 +304,10 @@ function earnings(me,trips,now=Date.now()){
 function cleanTrip(r,viewer) {
   const own=r.passenger===viewer, assigned=r.driver===viewer;
   const result={id:r.id,from:cityName(r.from),to:cityName(r.to),when:r.when,instant:r.instant,expires:r.expires,offer:r.offer,rate:r.rate,status:r.status};
+  // driver is the id of whoever took the ride. The passenger's card needs it to
+  // ask for that driver's photo; the driver's own view already knows.
   if(own||assigned)Object.assign(result,{pickup:r.pickup,drop:r.drop,fare:r.fare,fee:r.fee,duration:r.duration,
-    counterparty:own?r.driverContact:r.passengerContact});
+    driver:r.driver||"",counterparty:own?r.driverContact:r.passengerContact});
   if(own&&r.status==="booked")result.pin=r.pin;
   // A passenger who already rated this trip should see their stars, not a form.
   if(own&&r.status==="completed")result.rating=r.rating||null;
@@ -340,8 +370,12 @@ async function mutate(u,actor,type,d,now) {
     const st=driverStateOf(profile);
     requireThat(st!=="verified","Verified account ke documents dobara submit nahin hote. Support se rabta karein.",409);
     const docs={...profile.docs};
+    // driverPhoto and vehiclePhoto are the two pictures a passenger actually
+    // looks at: whose face is coming, and which car. They ride along with the
+    // documents so there is one upload path and one review queue.
     const kinds=[["cnicFront","CNIC ka aage ka hissa"],["cnicBack","CNIC ka peeche ka hissa"],
-      ["licenceFront","Licence ki tasveer"],["vehicleDoc","Gaari ki registration"]];
+      ["licenceFront","Licence ki tasveer"],["vehicleDoc","Gaari ki registration"],
+      ["driverPhoto","Driver ki photo"],["vehiclePhoto","Gaari ki tasveer"]];
     let added=0;
     for(const [key,name] of kinds){
       if(d[key]===undefined)continue;
@@ -353,7 +387,12 @@ async function mutate(u,actor,type,d,now) {
     // The state only moves to docs_pending when all four are actually present;
     // a partial upload stays unregistered so the driver keeps seeing what is
     // missing instead of waiting for a review that cannot happen.
-    const complete=kinds.every(([key])=>docs[key]&&docs[key].data);
+    // The four identity documents are what verification is made of. The face
+    // and the car are strongly wanted but not a legal requirement: a driver
+    // without a phone camera that works should still be able to earn. The
+    // operator sees the gap on the card and can ask for it by phone.
+    const required=["cnicFront","cnicBack","licenceFront","vehicleDoc"];
+    const complete=required.every(k=>docs[k]&&docs[k].data);
     await u.put(profileEntry(aid,{...profile,docs,driverState:complete?"docs_pending":st,submittedDocs:submitted},now));
     return {submitted,complete,driverState:complete?"docs_pending":st};
   }
@@ -632,9 +671,21 @@ async function dashboard(repo,actor,now=Date.now(),route={}){
     const [verifiedRows,suspendedRows,rejectedRows]=await Promise.all([
       repo.list("profile",{s:"verified"},200),repo.list("profile",{s:"suspended"},200),
       repo.list("profile",{s:"docs_rejected"},200)]);
-    const brief=(r)=>({id:r.id,name:r.body.name,phone:r.body.phone,car:r.body.car||"",
+    // Every wallet in one read, then joined on the driver id. Asking per driver
+    // would be N round trips for a list the operator opens on every shift.
+    const wallets=new Map((await repo.list("wallet",{},400)).map(w=>[w.id,w.body]));
+    const brief=(r)=>{
+      const w=wallets.get(r.id);
+      return {id:r.id,name:r.body.name,phone:r.body.phone,car:r.body.car||"",
       plate:r.body.plate||"",licence:r.body.licence||null,verifiedAt:r.body.verifiedAt||0,
-      suspendNote:r.body.suspendNote||"",reviewNote:r.body.reviewNote||""});
+      suspendNote:r.body.suspendNote||"",reviewNote:r.body.reviewNote||"",
+      // The operator settles cash disputes, so the driver's own money has to be
+      // on the same card as the driver. available is what is not already held
+      // against a live ride.
+      balance:w?w.balance:0,held:w?w.held:0,available:w?w.balance-w.held:0,
+      photo:!!(r.body.docs&&r.body.docs.driverPhoto&&r.body.docs.driverPhoto.data),
+      carPhoto:!!(r.body.docs&&r.body.docs.vehiclePhoto&&r.body.docs.vehiclePhoto.data)};
+    };
     state.driverRoster=verifiedRows.map(brief);
     state.suspended=suspendedRows.map(brief);
     state.rejected=rejectedRows.map(brief);
@@ -686,11 +737,17 @@ async function offersFor(repo,actor,id){
   const rows=[];
   for(const r of offers){
     const live=(await repo.get("profile",r.body.driver))?.body||{};
-    rows.push({...r.body,rating:live.rating||0,ratingCount:live.ratingCount||0});
+    // photo and carPhoto are booleans, not images: the offer list is rendered
+    // many times over, and pulling five photos per card would make the
+    // passenger wait. The picture is fetched once, when the card is drawn.
+    rows.push({...r.body,rating:live.rating||0,ratingCount:live.ratingCount||0,
+      name:live.name||"",car:live.car||"",plate:live.plate||"",
+      photo:!!(live.docs&&live.docs.driverPhoto&&live.docs.driverPhoto.data),
+      carPhoto:!!(live.docs&&live.docs.vehiclePhoto&&live.docs.vehiclePhoto.data)});
   }
   return rows.sort((a,b)=>a.fare-b.fare);
 }
 
 export {
-  CITIES, SLOT, HOUR, DAY, RUPEE, DEFAULT_SETTINGS, LEGACY_MAKLI, PilotError, Race, settingsOf, cityName, tripCities, requireThat, label, money, moneyFee, phoneNumber, normaliseQr, item, profileEntry, walletEntry, tripEntry, emptyWallet, payModeOf, planActive, planLeft, feeFor, openNow, cleanTrip, dashboard, change, offersFor, earnings, earningsReport, receiptBody, receiptEntry, receiptFor, driverStateOf, isSuspended, licenceValid, requireLicence, driverDoc, digitsOnly, readExpiry
+  CITIES, SLOT, HOUR, DAY, RUPEE, DEFAULT_SETTINGS, LEGACY_MAKLI, PilotError, Race, settingsOf, cityName, tripCities, requireThat, label, money, moneyFee, phoneNumber, normaliseQr, item, profileEntry, walletEntry, tripEntry, emptyWallet, payModeOf, planActive, planLeft, feeFor, openNow, cleanTrip, dashboard, change, offersFor, earnings, earningsReport, receiptBody, receiptEntry, receiptFor, driverStateOf, isSuspended, licenceValid, requireLicence, driverDoc, driverPublic, digitsOnly, readExpiry
 };
